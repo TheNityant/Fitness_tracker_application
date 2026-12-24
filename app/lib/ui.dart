@@ -22,6 +22,10 @@ class RepTogetherApp extends StatelessWidget {
       scaffoldBackgroundColor: ink,
       colorScheme: const ColorScheme.dark(
         primary: lime,
+        secondary: lime,
+        onSecondary: ink,
+        secondaryContainer: Color(0xFF293B15),
+        onSecondaryContainer: white,
         surface: card,
         onPrimary: ink,
         onSurface: white,
@@ -54,39 +58,11 @@ class RepTogetherApp extends StatelessWidget {
       ),
       useMaterial3: true,
     ),
-    home: LayoutBuilder(
-      builder: (context, size) {
-        final framed = size.maxWidth > 500;
-        return Container(
-          decoration: const BoxDecoration(
-            gradient: RadialGradient(
-              center: Alignment.topCenter,
-              radius: 1.4,
-              colors: [Color(0xFF1B2A1B), Color(0xFF070A08)],
-            ),
-          ),
-          alignment: Alignment.center,
-          padding: EdgeInsets.symmetric(vertical: framed ? 20 : 0),
-          child: Container(
-            width: math.min(440, size.maxWidth),
-            decoration: BoxDecoration(
-              color: ink,
-              borderRadius: BorderRadius.circular(framed ? 30 : 0),
-              border: framed ? Border.all(color: Colors.white12) : null,
-              boxShadow: framed
-                  ? [const BoxShadow(color: Colors.black54, blurRadius: 70)]
-                  : null,
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: AnimatedBuilder(
-              animation: store,
-              builder: (_, _) => store.profile == null
-                  ? Welcome(store: store)
-                  : Home(store: store),
-            ),
-          ),
-        );
-      },
+    builder: (context, child) => PhoneFrame(child: child!),
+    home: AnimatedBuilder(
+      animation: store,
+      builder: (_, _) =>
+          store.profile == null ? Welcome(store: store) : Home(store: store),
     ),
   );
 }
@@ -113,6 +89,7 @@ class _WelcomeState extends State<Welcome> {
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
       child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.all(26),
         child: Form(
           key: form,
@@ -135,40 +112,36 @@ class _WelcomeState extends State<Welcome> {
                   pill('BETA'),
                 ],
               ),
-              const SizedBox(height: 38),
+              const SizedBox(height: 24),
               eyebrow('YOUR PACE. YOUR PEOPLE.'),
               const SizedBox(height: 12),
-              title('Big energy.\nSmall beginnings.', size: 42),
+              title('Big energy.\nSmall beginnings.', size: 36),
               const SizedBox(height: 15),
               body(
                 'A little movement. A crew in your corner.\nFind a rhythm that fits your actual life.',
               ),
-              SizedBox(
-                height: 155,
-                child: Center(
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      SizedBox(
-                        width: 145,
-                        height: 145,
-                        child: CustomPaint(painter: OrbitPainter(.72)),
+              const SizedBox(height: 16),
+              Center(
+                child: Column(
+                  children: [
+                    SizedBox(
+                      width: 120,
+                      height: 120,
+                      child: CustomPaint(
+                        painter: OrbitPainter(.72),
+                        child: const Icon(
+                          Icons.directions_walk_rounded,
+                          size: 58,
+                          color: lime,
+                        ),
                       ),
-                      const Icon(
-                        Icons.directions_walk_rounded,
-                        size: 68,
-                        color: lime,
-                      ),
-                      Positioned(
-                        right: 20,
-                        bottom: 15,
-                        child: pill('EVERY REP COUNTS'),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 8),
+                    pill('EVERY REP COUNTS'),
+                  ],
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 20),
               TextFormField(
                 controller: name,
                 maxLength: 40,
@@ -188,9 +161,9 @@ class _WelcomeState extends State<Welcome> {
                 spacing: 8,
                 children: kinds
                     .map(
-                      (k) => ChoiceChip(
-                        label: Text(k),
-                        avatar: Icon(kindIcon(k), size: 17),
+                      (k) => SelectionChip(
+                        label: k,
+                        icon: kindIcon(k),
                         selected: kind == k,
                         onSelected: (_) => setState(() => kind = k),
                       ),
@@ -204,8 +177,8 @@ class _WelcomeState extends State<Welcome> {
                 spacing: 8,
                 children: [5, 10, 20]
                     .map(
-                      (n) => ChoiceChip(
-                        label: Text('$n min'),
+                      (n) => SelectionChip(
+                        label: '$n min',
                         selected: minutes == n,
                         onSelected: (_) => setState(() => minutes = n),
                       ),
@@ -505,7 +478,17 @@ class _HomeState extends State<Home> {
         'Hey ${s.profile!.name.split(' ').first},\nlet’s make a little move.',
         size: 31,
       ),
-      const SizedBox(height: 22),
+      const SizedBox(height: 18),
+      Primary(
+        comeback
+            ? 'Take 5 minutes for you'
+            : 'Start my ${s.profile!.minutes}-min move',
+        icon: Icons.play_arrow_rounded,
+        onTap: s.busy
+            ? null
+            : () => _session(comeback ? 5 : s.profile!.minutes),
+      ),
+      const SizedBox(height: 18),
       Panel(
         glow: true,
         child: Row(
@@ -593,15 +576,6 @@ class _HomeState extends State<Home> {
                   : 'No equipment. No perfect pace. Just a little time for yourself.',
             ),
             const SizedBox(height: 20),
-            Primary(
-              comeback
-                  ? 'Take 5 minutes for you'
-                  : 'Start my ${s.profile!.minutes}-min move',
-              icon: Icons.play_arrow_rounded,
-              onTap: s.busy
-                  ? null
-                  : () => _session(comeback ? 5 : s.profile!.minutes),
-            ),
             Center(
               child: TextButton(
                 onPressed: s.busy ? null : _manual,
@@ -1131,8 +1105,8 @@ class _HomeState extends State<Home> {
                       spacing: 8,
                       children: kinds
                           .map(
-                            (k) => ChoiceChip(
-                              label: Text(k),
+                            (k) => SelectionChip(
+                              label: k,
                               selected: k == kind,
                               onSelected: (_) => update(() => kind = k),
                             ),
@@ -1510,6 +1484,66 @@ class _SessionScreenState extends State<SessionScreen> {
       ],
     };
     return Scaffold(
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 12, 22, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Primary(
+                saving
+                    ? 'Saving your move…'
+                    : elapsed < 60
+                    ? 'Finish after one minute'
+                    : 'Finish & save my move',
+                icon: Icons.check_rounded,
+                onTap: saving || elapsed < 60
+                    ? null
+                    : () async {
+                        clock.stop();
+                        setState(() => saving = true);
+                        try {
+                          await widget.store.log(
+                            Activity(
+                              id: id,
+                              clientId: id,
+                              kind: kind,
+                              minutes: math.min(
+                                180,
+                                math.max(1, elapsed ~/ 60),
+                              ),
+                              date: dayKey(widget.store.now),
+                              source: 'timer',
+                            ),
+                          );
+                          if (context.mounted) Navigator.pop(context, true);
+                        } catch (e) {
+                          if (context.mounted) message(context, e.toString());
+                        } finally {
+                          if (mounted) setState(() => saving = false);
+                        }
+                      },
+              ),
+              const SizedBox(height: 8),
+              Center(
+                child: TextButton(
+                  onPressed: saving
+                      ? null
+                      : () => setState(() {
+                          clock.isRunning ? clock.stop() : clock.start();
+                        }),
+                  child: Text(
+                    clock.isRunning
+                        ? 'Pause for a moment'
+                        : 'Resume when you’re ready',
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
       body: Container(
         alignment: Alignment.center,
         child: SizedBox(
@@ -1557,15 +1591,15 @@ class _SessionScreenState extends State<SessionScreen> {
                     pill('$kind · ${widget.minutes} MIN'),
                   ],
                 ),
-                const SizedBox(height: 35),
+                const SizedBox(height: 20),
                 eyebrow('THIS TIME IS YOURS'),
                 const SizedBox(height: 14),
-                title('A little movement.\nA little more you.', size: 36),
-                const SizedBox(height: 30),
+                title('A little movement.\nA little more you.', size: 30),
+                const SizedBox(height: 22),
                 Center(
                   child: SizedBox(
-                    width: 250,
-                    height: 250,
+                    width: 220,
+                    height: 220,
                     child: CustomPaint(
                       painter: OrbitPainter(ratio),
                       child: Column(
@@ -1576,7 +1610,7 @@ class _SessionScreenState extends State<SessionScreen> {
                           Text(
                             '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
                             style: const TextStyle(
-                              fontSize: 58,
+                              fontSize: 52,
                               fontWeight: FontWeight.w800,
                               letterSpacing: -2,
                             ),
@@ -1596,7 +1630,7 @@ class _SessionScreenState extends State<SessionScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 30),
+                const SizedBox(height: 22),
                 Panel(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1616,55 +1650,6 @@ class _SessionScreenState extends State<SessionScreen> {
                   ),
                 ),
                 const SizedBox(height: 22),
-                Primary(
-                  saving
-                      ? 'Saving your move…'
-                      : elapsed < 60
-                      ? 'Finish after one minute'
-                      : 'Finish & save my move',
-                  icon: Icons.check_rounded,
-                  onTap: saving || elapsed < 60
-                      ? null
-                      : () async {
-                          clock.stop();
-                          setState(() => saving = true);
-                          try {
-                            await widget.store.log(
-                              Activity(
-                                id: id,
-                                clientId: id,
-                                kind: kind,
-                                minutes: math.min(
-                                  180,
-                                  math.max(1, elapsed ~/ 60),
-                                ),
-                                date: dayKey(widget.store.now),
-                                source: 'timer',
-                              ),
-                            );
-                            if (context.mounted) Navigator.pop(context, true);
-                          } catch (e) {
-                            if (context.mounted) message(context, e.toString());
-                          } finally {
-                            if (mounted) setState(() => saving = false);
-                          }
-                        },
-                ),
-                const SizedBox(height: 8),
-                Center(
-                  child: TextButton(
-                    onPressed: saving
-                        ? null
-                        : () => setState(() {
-                            clock.isRunning ? clock.stop() : clock.start();
-                          }),
-                    child: Text(
-                      clock.isRunning
-                          ? 'Pause for a moment'
-                          : 'Resume when you’re ready',
-                    ),
-                  ),
-                ),
                 body(
                   'Only elapsed whole minutes are saved. Stop if anything hurts; you don’t need to finish the timer.',
                 ),

@@ -132,3 +132,85 @@ Future<void> attempt(
     if (context.mounted) message(context, e.toString());
   }
 }
+
+/// Constrain the Navigator itself so pushed routes and overlays share the frame.
+class PhoneFrame extends StatelessWidget {
+  final Widget child;
+  const PhoneFrame({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final framed = constraints.maxWidth > 500;
+      final margin = framed ? 20.0 : 0.0;
+      final width = constraints.maxWidth.clamp(0.0, 440.0);
+      final height = (constraints.maxHeight - margin * 2).clamp(
+        0.0,
+        double.infinity,
+      );
+      return Container(
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment.topCenter,
+            radius: 1.4,
+            colors: [Color(0xFF1B2A1B), Color(0xFF070A08)],
+          ),
+        ),
+        padding: EdgeInsets.symmetric(vertical: margin),
+        child: Container(
+          key: const ValueKey('phone-frame'),
+          width: width,
+          height: height,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: ink,
+            borderRadius: BorderRadius.circular(framed ? 30 : 0),
+            border: framed ? Border.all(color: Colors.white12) : null,
+            boxShadow: framed
+                ? [const BoxShadow(color: Colors.black54, blurRadius: 70)]
+                : null,
+          ),
+          child: MediaQuery(
+            data: MediaQuery.of(context).copyWith(size: Size(width, height)),
+            child: child,
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class SelectionChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final ValueChanged<bool>? onSelected;
+  final IconData? icon;
+  const SelectionChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+    this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) => ChoiceChip(
+    label: Text(label),
+    selected: selected,
+    onSelected: onSelected,
+    showCheckmark: icon == null,
+    checkmarkColor: ink,
+    avatar: icon == null
+        ? null
+        : Icon(icon, size: 17, color: selected ? ink : lime),
+    selectedColor: lime,
+    backgroundColor: card,
+    labelStyle: TextStyle(
+      color: selected ? ink : white,
+      fontWeight: FontWeight.w700,
+    ),
+    side: BorderSide(color: selected ? lime : Colors.white24),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  );
+}

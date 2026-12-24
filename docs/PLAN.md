@@ -35,7 +35,8 @@ The complete reference snapshot was first imported into **Fitness_tracker_applic
 
 ## What is implemented in source
 
-- Mobile frame and onboarding with movement type, time budget and weekly goal.
+- Mobile frame shared by every route/overlay and onboarding with movement type, time budget and weekly goal.
+- A start action before the weekly summary, lime selection controls and fixed workout actions above the safe area.
 - Local persistence and a separate connected API mode.
 - Timed movement with pause/resume; manual self-reported logs.
 - Private reflections, editing and activity deletion.

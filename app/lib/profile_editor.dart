@@ -85,8 +85,8 @@ class _ProfileEditorState extends State<ProfileEditor> {
               spacing: 8,
               children: kinds
                   .map(
-                    (k) => ChoiceChip(
-                      label: Text(k),
+                    (k) => SelectionChip(
+                      label: k,
                       selected: kind == k,
                       onSelected: saving
                           ? null
@@ -103,8 +103,8 @@ class _ProfileEditorState extends State<ProfileEditor> {
               children: {5, 10, 20, minutes}
                   .toList()
                   .map(
-                    (n) => ChoiceChip(
-                      label: Text('$n min'),
+                    (n) => SelectionChip(
+                      label: '$n min',
                       selected: minutes == n,
                       onSelected: saving
                           ? null

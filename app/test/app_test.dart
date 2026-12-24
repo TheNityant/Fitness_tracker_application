@@ -6,6 +6,7 @@ import 'package:rep_together/api.dart';
 import 'package:rep_together/model.dart';
 import 'package:rep_together/store.dart';
 import 'package:rep_together/ui.dart';
+import 'package:rep_together/design.dart';
 
 void main() {
   setUp(() {
@@ -179,4 +180,102 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     s.dispose();
   });
+  testWidgets('today offers a start action before scrolling on a short phone', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final s = await store();
+    await s.start(const Profile(name: 'Nityant'));
+    await tester.pumpWidget(RepTogetherApp(store: s, useFonts: false));
+    await tester.pumpAndSettle();
+    expect(find.text('Start my 10-min move').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Start my 10-min move'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SessionScreen), findsOneWidget);
+    expect(tester.takeException(), null);
+    await tester.pumpWidget(const SizedBox());
+    s.dispose();
+  });
+
+  testWidgets('onboarding choices use lime and the badge clears the orbit', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final s = await store();
+    await tester.pumpWidget(RepTogetherApp(store: s, useFonts: false));
+    await tester.pumpAndSettle();
+    final walk = tester.widget<ChoiceChip>(find.byType(ChoiceChip).first);
+    expect(walk.selected, isTrue);
+    expect(walk.selectedColor, lime);
+    expect(walk.labelStyle!.color, ink);
+    final orbit = find.byWidgetPredicate(
+      (w) => w is CustomPaint && w.painter is OrbitPainter,
+    );
+    expect(
+      tester.getRect(find.text('EVERY REP COUNTS')).top,
+      greaterThan(tester.getRect(orbit).bottom),
+    );
+    await tester.tap(find.text('Mobility'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<ChoiceChip>(find.byType(ChoiceChip).at(1)).selected,
+      isTrue,
+    );
+    expect(tester.takeException(), null);
+    await tester.pumpWidget(const SizedBox());
+    s.dispose();
+  });
+
+  for (final viewport in [const Size(1280, 900), const Size(320, 568)]) {
+    testWidgets('workout route and controls fit $viewport', (tester) async {
+      tester.view.physicalSize = viewport;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final s = await store();
+      await s.start(const Profile(name: 'Nityant'));
+      await tester.pumpWidget(RepTogetherApp(store: s, useFonts: false));
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.byType(Home))).push(
+        MaterialPageRoute<void>(
+          builder: (_) => SessionScreen(store: s, minutes: 10),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final scaffold = find.descendant(
+        of: find.byType(SessionScreen),
+        matching: find.byType(Scaffold),
+      );
+      expect(tester.getSize(scaffold).width, lessThanOrEqualTo(440));
+      final frame = tester.getRect(find.byKey(const ValueKey('phone-frame')));
+      final action = find.text('Finish after one minute');
+      expect(tester.getRect(action).bottom, lessThan(frame.bottom));
+      expect(find.text('Pause for a moment').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Pause for a moment'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Resume when you’re ready').hitTestable(),
+        findsOneWidget,
+      );
+      await tester.tap(find.byTooltip('End without saving'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSize(find.byType(AlertDialog)).width,
+        lessThanOrEqualTo(440),
+      );
+      await tester.tap(find.text('Leave'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SessionScreen), findsNothing);
+      expect(s.activities, isEmpty);
+      expect(tester.takeException(), null);
+      await tester.pumpWidget(const SizedBox());
+      s.dispose();
+    });
+  }
 }

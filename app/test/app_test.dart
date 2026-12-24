@@ -420,8 +420,13 @@ void main() {
     await tester.tap(find.byKey(ValueKey('day-${dayKey(other)}')));
     await tester.pumpAndSettle();
     expect(find.text('Start my 10-min move'), findsNothing);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 500));
+    await tester.pumpAndSettle();
     expect(find.textContaining('Return to today'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(ValueKey('day-${dayKey(s.now)}')));
     await tester.tap(find.byKey(ValueKey('day-${dayKey(s.now)}')));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 500));
     await tester.pumpAndSettle();
     expect(find.text('Start my 10-min move'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());

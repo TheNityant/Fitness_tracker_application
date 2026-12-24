@@ -21,29 +21,11 @@ class WeekRecap extends StatelessWidget {
         ),
         SizedBox(height: 18),
         Text(
-          stats.weeklyDays == 0
-              ? 'Your next little win\nis waiting.'
-              : 'You made time\nfor yourself.',
-          style: TextStyle(
-            fontSize: 23,
-            height: 1.12,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -1,
-          ),
+          '${stats.weeklyDays} days, ${stats.weeklyMinutes} minutes',
+          style: TextStyle(fontSize: 23, fontWeight: FontWeight.w700),
         ),
-        SizedBox(height: 18),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            pill('${stats.weeklyDays} MOVEMENT DAYS'),
-            pill('${stats.weeklyMinutes} MINUTES'),
-          ],
-        ),
-        SizedBox(height: 18),
-        body(
-          'A small story worth sharing. Only your weekly totals go into the recap—never your reflections.',
-        ),
+        SizedBox(height: 8),
+        body('Share your weekly totals. Your reflections stay private.'),
         SizedBox(height: 16),
         Primary(
           'Copy my weekly recap',

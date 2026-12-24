@@ -661,7 +661,7 @@ class _HomeState extends State<Home> {
         CompanionEntry(store: s),
         eyebrow('SAME JOURNEY. DIFFERENT PACES.'),
         SizedBox(height: 12),
-        title('Start with you.\nMake room for friends.', size: 34),
+        title('Your crew', size: 28),
         SizedBox(height: 22),
         Panel(
           child: Column(
@@ -669,7 +669,7 @@ class _HomeState extends State<Home> {
             children: [
               Icon(Icons.people_alt_outlined, color: accent(context), size: 40),
               SizedBox(height: 16),
-              title('Your crew is still ahead.', size: 25),
+              title('Shared progress starts here', size: 22),
               SizedBox(height: 12),
               body(
                 'You can start moving on your own today. Shared crews are available when this app is connected. Your personal progress stays on this device.',

@@ -91,6 +91,7 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Start voice conversation'),
       -200,
+      scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Start voice conversation'));

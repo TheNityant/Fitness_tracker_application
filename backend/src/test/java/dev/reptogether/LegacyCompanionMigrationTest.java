@@ -9,7 +9,7 @@ class LegacyCompanionMigrationTest {
     var source=new DriverManagerDataSource("jdbc:h2:mem:legacy_companion;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1","sa","");
     Flyway.configure().dataSource(source).target("4").load().migrate();
     var db=new JdbcTemplate(source);
-    db.update("INSERT INTO profiles(id,token_hash,name,goal,minutes,kind,zone,created_at) VALUES(?,?,?,?,?,?,?,?,?)","legacy-person","fixture-hash","Legacy visitor",3,10,"Walk","UTC","2026-12-24T00:00:00Z");
+    db.update("INSERT INTO profiles(id,token_hash,name,goal,minutes,kind,zone,created_at) VALUES(?,?,?,?,?,?,?,?)","legacy-person","fixture-hash","Legacy visitor",3,10,"Walk","UTC","2026-12-24T00:00:00Z");
     db.update("INSERT INTO companion_preferences(profile_id,enabled) VALUES(?,TRUE)","legacy-person");
     db.update("INSERT INTO companion_turns(id,profile_id,question,answer,created_at) VALUES(?,?,?,?,?)","old-turn","legacy-person","Earlier question","Earlier reply","2026-12-24T00:00:01Z");
     Flyway.configure().dataSource(source).load().migrate();

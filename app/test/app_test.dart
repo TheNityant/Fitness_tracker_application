@@ -104,6 +104,10 @@ void main() {
     await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('+ Add a reflection'), 300);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('+ Add a reflection'));
+    await tester.pumpAndSettle();
+    expect(find.text('+ Add a reflection').hitTestable(), findsOneWidget);
     await tester.tap(find.text('+ Add a reflection'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'a' * 10000);

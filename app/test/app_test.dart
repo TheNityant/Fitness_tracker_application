@@ -7,6 +7,7 @@ import 'package:rep_together/model.dart';
 import 'package:rep_together/store.dart';
 import 'package:rep_together/ui.dart';
 import 'package:rep_together/design.dart';
+import 'package:rep_together/companion.dart';
 
 void main() {
   setUp(() {
@@ -310,4 +311,46 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     s.dispose();
   });
+  test('guest spaces keep separate profiles and activity history', () async {
+    final s = await store();
+    await s.start(const Profile(name: 'First'));
+    await s.log(
+      const Activity(
+        id: 'first',
+        clientId: 'first',
+        kind: 'Walk',
+        minutes: 240,
+        date: '2026-12-24',
+      ),
+    );
+    await s.switchGuestSpace();
+    expect(s.profile, isNull);
+    expect(s.activities, isEmpty);
+    await s.start(const Profile(name: 'Second', minutes: 120));
+    await s.switchGuestSpace();
+    expect(s.profile!.name, 'First');
+    expect(s.activities.single.minutes, 240);
+    s.dispose();
+  });
+  testWidgets(
+    'companion is labelled AI and offline replies are not simulated',
+    (tester) async {
+      final s = await store();
+      await s.start(const Profile(name: 'Nityant'));
+      await tester.pumpWidget(RepTogetherApp(store: s, useFonts: false));
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.byType(Home))).push(
+        MaterialPageRoute<void>(builder: (_) => CompanionScreen(store: s)),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('No AI replies are simulated'),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('Send to AI companion'), findsNothing);
+      expect(tester.takeException(), null);
+      await tester.pumpWidget(const SizedBox());
+      s.dispose();
+    },
+  );
 }

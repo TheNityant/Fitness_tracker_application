@@ -95,4 +95,23 @@ Started from Nityant Tiwari's Habit Tracker `updates` snapshot, imported intact 
 
 Manual logging supports dates within the previous year through today in your selected time zone. Profile edits affect future logs; existing recorded calendar dates are preserved. Retiring the last membership also retires the empty crew invite.
 
-Custom movement names (up to 20 characters) and planned durations (2–60 minutes) are available in onboarding and preferences. Custom timers use general pacing cues, without exercise-specific instructions. Weekly goals remain 1–7 days.
+Custom movement names (up to 20 characters) and positive whole-minute planned durations are available in onboarding and preferences. Custom timers use general pacing cues, without exercise-specific instructions. Weekly goals remain 1–7 days.
+
+## Guest spaces and AI companion
+
+Settings offers two guest spaces for trying a shared crew without login. Create each guest and use a crew invite between spaces, or use separate browser profiles for independent devices. Both spaces on one browser are accessible to whoever uses it; this is not a password-protected account switcher. Each space retains its own guest token, activity history and server-side AI consent/conversation.
+
+Crew includes a clearly labelled AI companion. It is opt-in and configured on the backend only:
+
+```text
+COMPANION_API_KEY=<OpenRouter API key>
+COMPANION_MODEL=<chosen chat-capable model slug>
+```
+
+The default endpoint is https://openrouter.ai/api/v1/chat/completions. COMPANION_URL is a server-only override used for integration tests. Model availability and cost depend on your chosen provider/model. Do not put keys in Flutter, Git or browser storage. No live provider was called during implementation; CI uses a local HTTP stub. An unconfigured backend honestly reports unavailable.
+
+Only chat text is sent to the provider, with all saved prior turns. Activity history, reflections and crew details are excluded. Messages are limited to 2,000 characters and a conversation to 60,000 characters of context; a full conversation asks to clear/start fresh rather than silently dropping earlier turns. Clear deletes stored conversation and disables consent. Provider-side retention follows that provider's policy. Deleting the guest cascades conversation deletion. Disabling consent stops new calls while preserving history. Replies are general wellbeing suggestions, not medical or diet prescriptions. Configure provider budget/rate limits before public use.
+
+Live voice, speech input and audio playback are not implemented. The chat has no pretend microphone control. The Sound plugin available in ChatGPT does not expose a runtime integration to this deployed application; this release remains text-only.
+
+Duration presets remain 5/10/20 for convenience. The custom field accepts positive whole minutes within the database integer range (2,147,483,647); no 60/180-minute product cap remains. A forward migration updates existing databases without editing earlier Flyway migrations.

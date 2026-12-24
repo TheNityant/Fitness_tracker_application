@@ -10,9 +10,9 @@ import java.util.*;
 @RequestMapping("/api")
 public class FitnessController {
   public record Profile(@NotBlank @Size(max=40) String name,@Min(1) @Max(7) int goal,
-      @Min(2) @Max(60) int minutes,@NotBlank @Size(max=20) String kind,@NotBlank @Size(max=80) String zone) {}
+      @Min(1) int minutes,@NotBlank @Size(max=20) String kind,@NotBlank @Size(max=80) String zone) {}
   public record Activity(@NotBlank @Pattern(regexp="[A-Za-z0-9_-]{1,80}") String clientId,
-      @NotBlank String kind,@Min(1) @Max(180) int minutes,@NotBlank String localDate,
+      @NotBlank String kind,@Min(1) int minutes,@NotBlank String localDate,
       @NotNull @Size(max=10000) String reflection,@NotBlank String source) {}
   public record Note(@NotNull @Size(max=10000) String reflection) {}
   public record Name(@NotBlank @Size(max=40) String name) {}

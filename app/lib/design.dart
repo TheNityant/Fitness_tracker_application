@@ -219,49 +219,37 @@ class SelectionChip extends StatelessWidget {
 class CustomRhythm extends StatelessWidget {
   final String kind;
   final int minutes;
+  final bool movement;
   final void Function(String, int) onChanged;
   const CustomRhythm({
     super.key,
     required this.kind,
     required this.minutes,
     required this.onChanged,
+    this.movement = false,
   });
   @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 8,
-    children: [
-      OutlinedButton.icon(
-        icon: const Icon(Icons.edit_outlined, size: 17),
-        label: Text(kinds.contains(kind) ? 'Custom movement' : kind),
-        onPressed: () async {
-          final value = await showDialog<String>(
-            context: context,
-            builder: (_) => _CustomValue(
-              numeric: false,
-              initial: kinds.contains(kind) ? '' : kind,
-            ),
-          );
-          if (value != null && context.mounted) onChanged(value, minutes);
-        },
-      ),
-      OutlinedButton.icon(
-        icon: const Icon(Icons.timer_outlined, size: 17),
-        label: Text(
-          [5, 10, 20].contains(minutes)
-              ? 'Custom time'
-              : '$minutes min · custom',
+  Widget build(BuildContext context) => SelectionChip(
+    icon: movement ? Icons.edit_outlined : Icons.timer_outlined,
+    label: movement
+        ? (kinds.contains(kind) ? 'Custom movement' : kind)
+        : ([5, 10, 20].contains(minutes) ? 'Custom time' : '$minutes min'),
+    selected: movement ? !kinds.contains(kind) : ![5, 10, 20].contains(minutes),
+    onSelected: (_) async {
+      final value = await showDialog<String>(
+        context: context,
+        builder: (_) => _CustomValue(
+          numeric: !movement,
+          initial: movement ? (kinds.contains(kind) ? '' : kind) : '$minutes',
         ),
-        onPressed: () async {
-          final value = await showDialog<String>(
-            context: context,
-            builder: (_) => _CustomValue(numeric: true, initial: '$minutes'),
-          );
-          if (value != null && context.mounted) {
-            onChanged(kind, int.parse(value));
-          }
-        },
-      ),
-    ],
+      );
+      if (value != null && context.mounted) {
+        onChanged(
+          movement ? value : kind,
+          movement ? minutes : int.parse(value),
+        );
+      }
+    },
   );
 }
 
@@ -290,18 +278,18 @@ class _CustomValueState extends State<_CustomValue> {
       child: TextFormField(
         controller: text,
         autofocus: true,
-        maxLength: widget.numeric ? 2 : 20,
+        maxLength: widget.numeric ? 10 : 20,
         keyboardType: widget.numeric
             ? TextInputType.number
             : TextInputType.text,
         decoration: InputDecoration(
-          labelText: widget.numeric ? 'Minutes · 2 to 60' : 'Movement name',
+          labelText: widget.numeric ? 'Minutes' : 'Movement name',
         ),
         validator: (value) {
           if (widget.numeric) {
             final n = int.tryParse(value ?? '');
-            return n == null || n < 2 || n > 60
-                ? 'Choose 2 to 60 minutes.'
+            return n == null || n < 1 || n > 2147483647
+                ? 'Enter a positive whole number of minutes.'
                 : null;
           }
           return value == null || value.trim().isEmpty

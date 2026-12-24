@@ -7,6 +7,7 @@ import 'store.dart';
 import 'design.dart';
 import 'profile_editor.dart';
 import 'journey_cards.dart';
+import 'companion.dart';
 
 class RepTogetherApp extends StatelessWidget {
   final AppStore store;
@@ -159,39 +160,55 @@ class _WelcomeState extends State<Welcome> {
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
-                children: kinds
-                    .map(
-                      (k) => SelectionChip(
-                        label: k,
-                        icon: kindIcon(k),
-                        selected: kind == k,
-                        onSelected: (_) => setState(() => kind = k),
+                children:
+                    kinds
+                        .map<Widget>(
+                          (k) => SelectionChip(
+                            label: k,
+                            icon: kindIcon(k),
+                            selected: kind == k,
+                            onSelected: (_) => setState(() => kind = k),
+                          ),
+                        )
+                        .toList()
+                      ..add(
+                        CustomRhythm(
+                          kind: kind,
+                          minutes: minutes,
+                          movement: true,
+                          onChanged: (k, n) => setState(() {
+                            kind = k;
+                            minutes = n;
+                          }),
+                        ),
                       ),
-                    )
-                    .toList(),
               ),
               const SizedBox(height: 18),
               eyebrow('A LITTLE TIME IS ENOUGH'),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
-                children: [5, 10, 20]
-                    .map(
-                      (n) => SelectionChip(
-                        label: '$n min',
-                        selected: minutes == n,
-                        onSelected: (_) => setState(() => minutes = n),
+                children:
+                    [5, 10, 20]
+                        .map<Widget>(
+                          (n) => SelectionChip(
+                            label: '$n min',
+                            selected: minutes == n,
+                            onSelected: (_) => setState(() => minutes = n),
+                          ),
+                        )
+                        .toList()
+                      ..add(
+                        CustomRhythm(
+                          kind: kind,
+                          minutes: minutes,
+                          movement: false,
+                          onChanged: (k, n) => setState(() {
+                            kind = k;
+                            minutes = n;
+                          }),
+                        ),
                       ),
-                    )
-                    .toList(),
-              ),
-              CustomRhythm(
-                kind: kind,
-                minutes: minutes,
-                onChanged: (k, n) => setState(() {
-                  kind = k;
-                  minutes = n;
-                }),
               ),
               const SizedBox(height: 18),
               Row(
@@ -488,91 +505,65 @@ class _HomeState extends State<Home> {
       ),
       const SizedBox(height: 18),
       Panel(
-        glow: true,
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  pill('YOUR WEEK, YOUR PACE'),
-                  const SizedBox(height: 18),
-                  Text(
-                    '${s.credit} of $goal',
-                    style: const TextStyle(
-                      fontSize: 37,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -1.6,
-                    ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Your rhythm this week',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
-                  const SizedBox(height: 3),
-                  body('movement days this week'),
-                  const SizedBox(height: 16),
-                  Text(
-                    s.credit >= goal
-                        ? 'You kept your promise. Nice work.'
-                        : '${goal - s.credit} small steps to your weekly goal.',
-                    style: const TextStyle(color: lime, fontSize: 11),
-                  ),
-                ],
-              ),
+                ),
+                pill('${s.credit} / $goal DAYS'),
+              ],
             ),
-            SizedBox(
-              width: 83,
-              height: 100,
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: s.credit / goal),
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 500),
-                curve: Curves.easeOutCubic,
-                builder: (_, value, child) =>
-                    CustomPaint(painter: OrbitPainter(value), child: child),
-                child: const Icon(Icons.bolt_rounded, color: lime, size: 34),
-              ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: List.generate(7, (i) {
+                final start = monday(s.now);
+                final d = DateTime(start.year, start.month, start.day + i);
+                final done = s.stats.dates.contains(dayKey(d));
+                return Column(
+                  children: [
+                    Text(
+                      ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i],
+                      style: const TextStyle(color: muted, fontSize: 10),
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      width: 31,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: done
+                            ? lime
+                            : Colors.white.withValues(alpha: .04),
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(
+                          color: dayKey(d) == dayKey(s.now)
+                              ? lime.withValues(alpha: .6)
+                              : Colors.white10,
+                        ),
+                      ),
+                      child: Center(
+                        child: done
+                            ? const Icon(Icons.check, size: 16, color: ink)
+                            : Text(
+                                '${d.day}',
+                                style: const TextStyle(
+                                  color: muted,
+                                  fontSize: 11,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ],
+                );
+              }),
             ),
           ],
-        ),
-      ),
-      section('Your rhythm this week', 'MON — SUN'),
-      Panel(
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: List.generate(7, (i) {
-            final start = monday(s.now);
-            final d = DateTime(start.year, start.month, start.day + i);
-            final done = s.stats.dates.contains(dayKey(d));
-            return Column(
-              children: [
-                Text(
-                  ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i],
-                  style: const TextStyle(color: muted, fontSize: 10),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  width: 31,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: done ? lime : Colors.white.withValues(alpha: .04),
-                    borderRadius: BorderRadius.circular(11),
-                    border: Border.all(
-                      color: dayKey(d) == dayKey(s.now)
-                          ? lime.withValues(alpha: .6)
-                          : Colors.white10,
-                    ),
-                  ),
-                  child: Center(
-                    child: done
-                        ? const Icon(Icons.check, size: 16, color: ink)
-                        : Text(
-                            '${d.day}',
-                            style: const TextStyle(color: muted, fontSize: 11),
-                          ),
-                  ),
-                ),
-              ],
-            );
-          }),
         ),
       ),
       section(
@@ -585,44 +576,25 @@ class _HomeState extends State<Home> {
           children: [
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: lime.withValues(alpha: .1),
-                    borderRadius: BorderRadius.circular(15),
+                Icon(kindIcon(s.profile!.kind), color: lime),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: title(
+                    '${s.profile!.kind} · ${s.profile!.minutes} min',
+                    size: 20,
                   ),
-                  child: Icon(kindIcon(s.profile!.kind), color: lime, size: 28),
                 ),
-                const Spacer(),
-                pill('BEGINNER FRIENDLY'),
               ],
             ),
-            const SizedBox(height: 20),
-            title(
-              comeback
-                  ? 'A fresh start.\nNot a start over.'
-                  : switch (s.profile!.kind) {
-                      'Walk' => 'Fresh air.\nFresh headspace.',
-                      'Mobility' => 'Less tension.\nMore you.',
-                      _ => 'A little stronger.\nOne rep at a time.',
-                    },
-              size: 28,
-            ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             body(
               comeback
-                  ? 'Your progress is still here. Try a gentle 5-minute session and see how you feel.'
-                  : 'No equipment. No perfect pace. Just a little time for yourself.',
+                  ? 'Your progress is still here. Start gently and take breaks.'
+                  : 'A familiar movement, at your pace. Rest whenever you need.',
             ),
-            const SizedBox(height: 20),
-            Center(
-              child: TextButton(
-                onPressed: s.busy ? null : _manual,
-                child: const Text(
-                  'Already moved? Log it here',
-                  style: TextStyle(color: muted, fontSize: 12),
-                ),
-              ),
+            TextButton(
+              onPressed: s.busy ? null : _manual,
+              child: const Text('Already moved? Log it here'),
             ),
           ],
         ),
@@ -670,6 +642,7 @@ class _HomeState extends State<Home> {
     final c = s.crew;
     if (sample) {
       return [
+        CompanionEntry(store: s),
         eyebrow('SAME JOURNEY. DIFFERENT PACES.'),
         const SizedBox(height: 12),
         title('Start with you.\nMake room for friends.', size: 34),
@@ -697,6 +670,7 @@ class _HomeState extends State<Home> {
     }
     if (!sample && c.isEmpty) {
       return [
+        CompanionEntry(store: s),
         eyebrow('SAME JOURNEY. DIFFERENT PACES.'),
         const SizedBox(height: 10),
         title('Your people.\nYour little push.', size: 36),
@@ -746,6 +720,7 @@ class _HomeState extends State<Home> {
     final count = sample ? s.credit + 3 : (c['credit'] as num).toInt();
     final target = sample ? s.profile!.goal + 5 : (c['target'] as num).toInt();
     return [
+      CompanionEntry(store: s),
       eyebrow('SAME JOURNEY. DIFFERENT PACES.'),
       const SizedBox(height: 10),
       title(sample ? 'The little\nmove club.' : c['name'].toString(), size: 37),
@@ -1130,7 +1105,7 @@ class _HomeState extends State<Home> {
                     Wrap(
                       spacing: 8,
                       children: {...kinds, s.profile!.kind}
-                          .map(
+                          .map<Widget>(
                             (k) => SelectionChip(
                               label: k,
                               selected: k == kind,
@@ -1169,13 +1144,11 @@ class _HomeState extends State<Home> {
                     TextFormField(
                       controller: minutes,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Minutes (1–180)',
-                      ),
+                      decoration: const InputDecoration(labelText: 'Minutes'),
                       validator: (v) {
                         final n = int.tryParse(v ?? '');
-                        return n == null || n < 1 || n > 180
-                            ? 'Enter 1 to 180 minutes.'
+                        return n == null || n < 1 || n > 2147483647
+                            ? 'Enter a positive whole number of minutes.'
                             : null;
                       },
                     ),
@@ -1393,6 +1366,23 @@ class _HomeState extends State<Home> {
                   'Guided activities are general suggestions, not personalized clinical or professional coaching. Take breaks and skip any movement that hurts.',
                 ),
                 const SizedBox(height: 20),
+                body(
+                  'Guest space: ${s.guestSpace}. Two spaces let you try a crew without passwords. Both are accessible to anyone using this browser.',
+                ),
+                TextButton.icon(
+                  icon: const Icon(Icons.switch_account_outlined),
+                  label: Text(
+                    s.guestSpace == 'first'
+                        ? 'Use second guest space'
+                        : 'Back to first guest space',
+                  ),
+                  onPressed: s.busy
+                      ? null
+                      : () async {
+                          Navigator.pop(c);
+                          await attempt(context, s.switchGuestSpace);
+                        },
+                ),
                 Primary(
                   'Adjust my rhythm',
                   icon: Icons.tune_rounded,
@@ -1540,10 +1530,7 @@ class _SessionScreenState extends State<SessionScreen> {
                               id: id,
                               clientId: id,
                               kind: kind,
-                              minutes: math.min(
-                                180,
-                                math.max(1, elapsed ~/ 60),
-                              ),
+                              minutes: math.max(1, elapsed ~/ 60),
                               date: dayKey(widget.store.now),
                               source: 'timer',
                             ),

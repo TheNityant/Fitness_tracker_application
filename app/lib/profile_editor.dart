@@ -83,43 +83,59 @@ class _ProfileEditorState extends State<ProfileEditor> {
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
-              children: kinds
-                  .map(
-                    (k) => SelectionChip(
-                      label: k,
-                      selected: kind == k,
-                      onSelected: saving
-                          ? null
-                          : (_) => setState(() => kind = k),
+              children:
+                  kinds
+                      .map<Widget>(
+                        (k) => SelectionChip(
+                          label: k,
+                          selected: kind == k,
+                          onSelected: saving
+                              ? null
+                              : (_) => setState(() => kind = k),
+                        ),
+                      )
+                      .toList()
+                    ..add(
+                      CustomRhythm(
+                        kind: kind,
+                        minutes: minutes,
+                        movement: true,
+                        onChanged: (k, n) => setState(() {
+                          kind = k;
+                          minutes = n;
+                        }),
+                      ),
                     ),
-                  )
-                  .toList(),
             ),
             const SizedBox(height: 18),
             eyebrow('TIME FOR YOURSELF'),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
-              children: {5, 10, 20, minutes}
-                  .toList()
-                  .map(
-                    (n) => SelectionChip(
-                      label: '$n min',
-                      selected: minutes == n,
-                      onSelected: saving
-                          ? null
-                          : (_) => setState(() => minutes = n),
+              children:
+                  {5, 10, 20}
+                      .toList()
+                      .map<Widget>(
+                        (n) => SelectionChip(
+                          label: '$n min',
+                          selected: minutes == n,
+                          onSelected: saving
+                              ? null
+                              : (_) => setState(() => minutes = n),
+                        ),
+                      )
+                      .toList()
+                    ..add(
+                      CustomRhythm(
+                        kind: kind,
+                        minutes: minutes,
+                        movement: false,
+                        onChanged: (k, n) => setState(() {
+                          kind = k;
+                          minutes = n;
+                        }),
+                      ),
                     ),
-                  )
-                  .toList(),
-            ),
-            CustomRhythm(
-              kind: kind,
-              minutes: minutes,
-              onChanged: (k, n) => setState(() {
-                kind = k;
-                minutes = n;
-              }),
             ),
             const SizedBox(height: 16),
             Row(

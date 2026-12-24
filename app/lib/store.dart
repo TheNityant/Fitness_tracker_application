@@ -16,7 +16,24 @@ class AppStore extends ChangeNotifier {
   bool sessionUnavailable = false;
   String? error;
   AppStore(this.prefs, this.api);
-  String get prefix => api.enabled ? 'rep_api_${api.base}_' : 'rep_local_';
+  String get guestSpace => prefs.getString('rep_guest_space') ?? 'first';
+  String get prefix =>
+      (api.enabled ? 'rep_api_${api.base}_' : 'rep_local_') +
+      (guestSpace == 'first' ? '' : 'second_');
+  Future<void> switchGuestSpace() async {
+    if (busy) return;
+    await _save();
+    final next = guestSpace == 'first' ? 'second' : 'first';
+    await prefs.setString('rep_guest_space', next);
+    profile = null;
+    activities = [];
+    crew = {};
+    api.token = null;
+    error = null;
+    sessionUnavailable = false;
+    await init();
+  }
+
   bool get online => api.enabled;
   DateTime get now =>
       tz.TZDateTime.now(tz.getLocation(profile?.zone ?? 'Asia/Kolkata'));

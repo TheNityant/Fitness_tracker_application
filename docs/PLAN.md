@@ -92,3 +92,11 @@ Engagement framework application: Hook Model prompts → small action → meanin
 Guide pages 10/16: explain value beyond group chat; open without login/install. Small crews are our product choice, not an explicit maximum in the brief. Keep guest sessions for review access. An AI companion is deferred: label it as AI, opt in to specific context, never share private reflections by default, and keep provider keys server-side. Chat adds moderation, retention and recovery work without proving the core shared fitness loop.
 
 Production still requires a deployed API and database; hiding a demo badge does not create shared persistence. API_BASE_URL is the backend address, not a Google or AI API key. Database credentials stay on the backend. No live provider has been added in this pass.
+
+## Compact dashboard and companion execution
+
+Placement: Today combines weekly credits and day markers in one compact card and replaces the large guidance banner with concise guidance/manual logging. Movement and duration each have a matching Custom selection chip alongside their presets. Scrolling remains for history, small screens and accessibility rather than hiding content to force one screen.
+
+Crew hosts a labelled optional AI companion above real crew activity. It offers movement/rest/sleep/balanced-eating conversation through a server-configured OpenRouter model, not invented human friends. Explicit consent, saved conversation context, deletion and unavailable/error states are implemented. No activity/reflection data is automatically shared. Settings offers two guest spaces; no login gate is introduced. Both spaces on the same device are accessible without authentication, clearly explained.
+
+Verification includes a local provider stub: guest isolation, consent, prior-turn context, retry idempotency and conversation deletion. Live credentials/provider calls, voice integration, device scrolling quality and production deployment remain unverified. Voice requires an application runtime audio integration; ChatGPT Sound tools are not an embedded web-app service. No simulated voice controls are shown.

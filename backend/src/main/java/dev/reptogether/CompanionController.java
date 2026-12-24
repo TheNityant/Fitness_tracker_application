@@ -31,7 +31,7 @@ public class CompanionController {
   public record Message(@NotBlank @Pattern(regexp="[A-Za-z0-9_-]{1,80}") String id, @NotBlank @Size(max=2000) String text) {}
   private String owner(String auth) {return store.user(auth).get("id").toString();}
   private boolean enabled(String id) {return Boolean.TRUE.equals(db.queryForObject("SELECT enabled FROM companion_preferences WHERE profile_id=?",Boolean.class,id));}
-  private void ensure(String id) {db.update("INSERT INTO companion_preferences(profile_id,enabled) SELECT ?,FALSE WHERE NOT EXISTS (SELECT 1 FROM companion_preferences WHERE profile_id=?)",id,id);}
+  private void ensure(String id) {if(db.queryForObject("SELECT COUNT(*) FROM companion_preferences WHERE profile_id=?",Integer.class,id)==0) db.update("INSERT INTO companion_preferences(profile_id,enabled) VALUES(?,FALSE)",id);}
   private void lock(String id) { db.queryForObject("SELECT id FROM profiles WHERE id=? FOR UPDATE",String.class,id); ensure(id); }
   @GetMapping @Transactional public Map<String,Object> history(@RequestHeader(value="Authorization",required=false) String auth) {
     String id=owner(auth); lock(id);

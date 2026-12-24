@@ -24,7 +24,7 @@ The complete reference snapshot was first imported into **Fitness_tracker_applic
 5. Support real crew create/join/leave, shareable invites, capped weekly contributions and idempotent cheers. Test two separate guests. Only fictional local-demo crew members may be simulated and they must be labelled.
 6. Derive current/best streaks, distinct weekly days and minute totals from history. Handle duplicate requests, gaps, deletion, time-zone boundaries and rest. Offer a shorter session after three days away without removing achievements.
 7. Implement the dark/lime visual system, large typography, progress rings, clear primary actions and floating navigation. Add motion only where it clarifies state; native transitions honor the user's platform motion preferences. Avoid decorative animations that obscure actions.
-8. Keep coaching to curated general movement suggestions. No runtime AI generation, health sync, food logging, public leaderboard or camera judgement in this release. AI process notes describe actual development assistance.
+8. Keep coaching to curated general movement suggestions. No health sync, food logging, public leaderboard or camera judgement in this release. AI process notes describe actual development assistance.
 
 ## Feature complete to launch
 
@@ -86,10 +86,10 @@ Engagement framework application: Hook Model prompts → small action → meanin
 | Shared goal and encouragement | Crew | Invite-only group; no global ranking or stranger feed |
 | Solo arrival | Crew empty state | Honest availability and a direct solo start; no fictional friends |
 | Streaks, milestones, recap | Progress | Separate card spacing; history-derived rewards without punishment |
-| Custom movement and duration | Onboarding and preferences | Labelled edit/time icons, validated dialogs; 2–60 minute plan and 1–7 days |
+| Custom movement and duration | Onboarding and preferences | Labelled edit/time icons, validated dialogs; positive whole-minute plan and 1–7 days |
 | Private reflection | Activity history | Optional and excluded from crew feed and copied recap |
 
-Guide pages 10/16: explain value beyond group chat; open without login/install. Small crews are our product choice, not an explicit maximum in the brief. Keep guest sessions for review access. An AI companion is deferred: label it as AI, opt in to specific context, never share private reflections by default, and keep provider keys server-side. Chat adds moderation, retention and recovery work without proving the core shared fitness loop.
+Guide pages 10/16: explain value beyond group chat; open without login/install. Small crews are our product choice, not an explicit maximum in the brief. Keep guest sessions for review access. The companion uses these constraints: label it as AI, opt in to specific context, never share private reflections by default, and keep provider keys server-side. Chat adds moderation, retention and recovery work without proving the core shared fitness loop.
 
 Production still requires a deployed API and database; hiding a demo badge does not create shared persistence. API_BASE_URL is the backend address, not a Google or AI API key. Database credentials stay on the backend. No live provider has been added in this pass.
 

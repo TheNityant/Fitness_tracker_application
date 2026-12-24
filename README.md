@@ -81,7 +81,7 @@ Web is the assignment target; no APK is needed. Android scaffolding from the ref
 
 Weekly progress counts distinct movement days, capped at the chosen weekly goal. Additional sessions still contribute to personal activity/minute totals. Crew credits follow the same cap, using a Monday-to-Sunday challenge in the crew creator's chosen time zone; logged dates use each profile's chosen zone. The current day streak stays active through yesterday until today is completed. Lifetime best is computed from actual history. A gap of three days offers a shorter comeback session without erasing history.
 
-Manual logs are self-reported. The timer saves elapsed whole minutes, never the planned duration, and supports pause/resume. Activities are general suggestions, not medical advice. There is no exercise detection, wearable sync, calorie estimation or AI-generated coaching.
+Manual logs are self-reported. The timer saves elapsed whole minutes, never the planned duration, and supports pause/resume. Activities are general suggestions, not medical advice. There is no exercise detection, wearable sync, calorie estimation or AI-generated exercise plans.
 
 ## Privacy and launch limits
 

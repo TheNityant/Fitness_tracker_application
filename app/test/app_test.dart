@@ -299,14 +299,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Custom time'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).last, '15');
+    await tester.enterText(find.byType(TextFormField).last, '240');
     await tester.tap(find.text('Use this'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Save my preferences'));
     await tester.tap(find.text('Save my preferences'));
     await tester.pumpAndSettle();
     expect(s.profile!.kind, 'Cycling');
-    expect(s.profile!.minutes, 15);
+    expect(s.profile!.minutes, 240);
     expect(tester.takeException(), null);
     await tester.pumpWidget(const SizedBox());
     s.dispose();
@@ -353,4 +353,43 @@ void main() {
       s.dispose();
     },
   );
+  testWidgets('companion composer remains usable above the phone keyboard', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+    final s = AppStore(
+      await SharedPreferences.getInstance(),
+      CompanionFakeApi(),
+    );
+    s.profile = const Profile(name: 'Guest');
+    await tester.pumpWidget(RepTogetherApp(store: s, useFonts: false));
+    await tester.pumpAndSettle();
+    Navigator.of(
+      tester.element(find.byType(Home)),
+    ).push(MaterialPageRoute<void>(builder: (_) => CompanionScreen(store: s)));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 250);
+    await tester.pumpAndSettle();
+    expect(
+      find.byTooltip('Send to AI companion').hitTestable(),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), null);
+    await tester.pumpWidget(const SizedBox());
+    s.dispose();
+  });
+}
+
+class CompanionFakeApi extends FitnessApi {
+  CompanionFakeApi() : super(base: 'https://example.invalid/api');
+  @override
+  Future<dynamic> request(
+    String method,
+    String path, [
+    Map<String, dynamic>? body,
+  ]) async => {'enabled': true, 'available': true, 'turns': []};
 }

@@ -4,6 +4,7 @@ import 'design.dart';
 import 'store.dart';
 import 'model.dart';
 import 'voice.dart';
+import 'crew_chat.dart';
 
 const companionNames = {'move': 'Milo', 'rest': 'Sage'};
 
@@ -21,6 +22,18 @@ class CompanionEntry extends StatelessWidget {
           const SizedBox(height: 8),
           body('Optional AI companions, in your private space.'),
           const SizedBox(height: 12),
+          if (store.online && store.crew.isNotEmpty)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.people_alt_outlined, color: accent(context)),
+              title: Text(store.crew['name'].toString()),
+              subtitle: const Text('Crew conversation'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => CrewChat(store: store)),
+              ),
+            ),
           for (final persona in companionNames.keys)
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -139,8 +152,16 @@ class _CompanionScreenState extends State<CompanionScreen> {
     }
   }
 
-  Future<void> persistPending() =>
-      widget.store.prefs.setString(pendingKey, jsonEncode(pending));
+  Future<void> persistPending() async {
+    final saved = await widget.store.prefs.setString(
+      pendingKey,
+      jsonEncode(pending),
+    );
+    if (!saved) {
+      throw StateError('Local storage did not save the voice transcript.');
+    }
+  }
+
   Future<void> drain() async {
     if (savingVoice || pending.isEmpty || data['enabled'] != true) return;
     setState(() => savingVoice = true);
@@ -397,6 +418,16 @@ class _CompanionScreenState extends State<CompanionScreen> {
                   SelectableText(turn['answer'].toString()),
                   const Divider(height: 32),
                 ],
+                for (final turn in pending) ...[
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Voice turn waiting to save',
+                    style: TextStyle(color: muted),
+                  ),
+                  SelectableText(turn['question'].toString()),
+                  const SizedBox(height: 8),
+                  SelectableText(turn['answer'].toString()),
+                ],
               ],
             ),
           ),
@@ -473,6 +504,7 @@ class _CompanionScreenState extends State<CompanionScreen> {
                         tooltip: 'Send to AI companion',
                         onPressed:
                             busy ||
+                                savingVoice ||
                                 voiceActive ||
                                 data['enabled'] != true ||
                                 data['available'] != true

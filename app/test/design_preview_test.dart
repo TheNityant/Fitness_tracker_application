@@ -56,10 +56,16 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    for (final name in ['Today', 'Progress', 'Crew']) {
-      await tester.tap(find.text(name));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), null);
+
+    Future<void> capture(String name) async {
+      // Force a complete raster, including unchanged retained header layers.
+      void dirty(RenderObject object) {
+        object.markNeedsPaint();
+        object.visitChildren(dirty);
+      }
+
+      dirty(key.currentContext!.findRenderObject()!);
+      await tester.pump();
       await tester.runAsync(() async {
         final image =
             await (key.currentContext!.findRenderObject()!
@@ -71,12 +77,23 @@ void main() {
         final file = File('build/design/$name.png');
         await file.parent.create(recursive: true);
         await file.writeAsBytes(bytes);
-        // CI can return the actual raster without needing browser access to localhost.
         // ignore: avoid_print
         print('DESIGN_CAPTURE_$name=${base64Encode(bytes)}');
         image.dispose();
       });
     }
+
+    for (final name in ['Today', 'Progress', 'Crew']) {
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), null);
+      await capture(name);
+    }
+    await tester.ensureVisible(find.byTooltip('Settings and privacy'));
+    await tester.tap(find.byTooltip('Settings and privacy'));
+    await tester.pumpAndSettle();
+    await capture('Settings');
+    expect(tester.takeException(), null);
     await tester.pumpWidget(const SizedBox());
     s.dispose();
   });

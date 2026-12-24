@@ -15,7 +15,7 @@ class _CrewChatState extends State<CrewChat> with WidgetsBindingObserver {
   final text = TextEditingController(), scroll = ScrollController();
   List<Map<String, dynamic>> messages = [];
   Timer? poll;
-  bool busy = false, active = true;
+  bool busy = false, active = true, sending = false;
   String? error;
   String id = newId();
   @override
@@ -45,7 +45,10 @@ class _CrewChatState extends State<CrewChat> with WidgetsBindingObserver {
   Future<void> load({bool send = false}) async {
     if (busy) return;
     final follow = !scroll.hasClients || scroll.position.extentAfter < 80;
-    setState(() => busy = true);
+    setState(() {
+      busy = true;
+      if (send) sending = true;
+    });
     try {
       final result = await widget.store.api.request(
         send ? 'POST' : 'GET',
@@ -73,7 +76,12 @@ class _CrewChatState extends State<CrewChat> with WidgetsBindingObserver {
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) {
+        setState(() {
+          busy = false;
+          sending = false;
+        });
+      }
     }
   }
 
@@ -149,7 +157,8 @@ class _CrewChatState extends State<CrewChat> with WidgetsBindingObserver {
                 ],
               ),
             ),
-          if (busy) const LinearProgressIndicator(),
+          if (sending || (busy && messages.isEmpty))
+            const LinearProgressIndicator(),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
             child: Row(
@@ -164,7 +173,7 @@ class _CrewChatState extends State<CrewChat> with WidgetsBindingObserver {
                     decoration: const InputDecoration(
                       hintText: 'Message your crew',
                     ),
-                    enabled: !busy,
+                    enabled: !sending,
                   ),
                 ),
                 IconButton(

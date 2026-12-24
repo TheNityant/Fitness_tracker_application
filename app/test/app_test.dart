@@ -452,6 +452,14 @@ void main() {
       tester.view.viewInsets = const FakeViewPadding(bottom: 250);
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Walk at 6?');
+      await tester.pump(const Duration(seconds: 5));
+      expect(tester.widget<TextField>(find.byType(TextField)).enabled, isTrue);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'Walk at 6?',
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Send crew message'));
       await tester.pumpAndSettle();
       expect(find.text('Walk at 6?'), findsOneWidget);
@@ -499,6 +507,31 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     s.dispose();
   });
+  testWidgets(
+    'settings theme choice updates selection while the sheet stays open',
+    (tester) async {
+      final s = await store();
+      await s.start(const Profile(name: 'Guest'));
+      await tester.pumpWidget(RepTogetherApp(store: s, useFonts: false));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Settings and privacy'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Pink'));
+      await tester.tap(find.text('Pink'));
+      await tester.pumpAndSettle();
+      final chip = tester.widget<ChoiceChip>(
+        find.ancestor(of: find.text('Pink'), matching: find.byType(ChoiceChip)),
+      );
+      expect(chip.selected, isTrue);
+      expect(chip.selectedColor, themeAccents['pink']);
+      expect(
+        Theme.of(tester.element(find.text('Pink'))).colorScheme.primary,
+        themeAccents['pink'],
+      );
+      await tester.pumpWidget(const SizedBox());
+      s.dispose();
+    },
+  );
 }
 
 class CompanionFakeApi extends FitnessApi {
@@ -514,12 +547,16 @@ class CompanionFakeApi extends FitnessApi {
 class CrewFakeApi extends FitnessApi {
   CrewFakeApi() : super(base: 'https://example.invalid/api');
   final List<Map<String, dynamic>> rows = [];
+  int reads = 0;
   @override
   Future<dynamic> request(
     String method,
     String path, [
     Map<String, dynamic>? body,
   ]) async {
+    if (method == 'GET' && reads++ > 0) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
     if (method == 'POST') {
       rows.add({
         'id': body!['id'],

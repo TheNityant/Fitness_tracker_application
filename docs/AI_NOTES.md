@@ -6,7 +6,7 @@ ChatGPT inspected the original Habit Tracker source, compared branch contents, i
 
 Key instructions included: preserve the exact source before deletion; keep the original repository read-only; use a mobile layout even on desktop per the challenge; make friends and return-after-a-break central; and provide a runnable Flutter web build with deployment instructions.
 
-The app **does not call a generative model at runtime**. Activity suggestions are a curated set. The fictional local crew is labelled sample data. Connected mode uses actual backend records. There is no wearable sync or exercise detection.
+Activity timers use curated general movement suggestions. Optional companion conversations now call a configured OpenRouter or Gemini text model, and the web voice path uses Gemini Live. Unconfigured services show an unavailable state; no AI replies or friends are simulated. Connected crews use actual backend records. There is no wearable sync or exercise detection.
 
 ## Decisions and corrections to explain
 
@@ -29,3 +29,11 @@ Explain the full request path from Flutter action to API/session check to JDBC/m
 ## Second optimization pass
 
 The next authorized pass added preference editing, actual-history milestone/recap components, date selection for manual logs, recovery/error UI, motion preferences, query aggregation, crew capacity/cleanup and request limits. Tests cover actual behavior rather than claiming measured retention. No runtime model or health synchronization was added. The original Habit Tracker repository remains read-only.
+
+## Preview redesign and companion work
+
+The owner requested public Astryx/21st references and Unslop/Hallmark review methods; authenticated 21st MCP was unavailable and the owner explicitly approved public references. Unslop by Damir Sokolovsky (CC BY 4.0) and Hallmark by Together AI (MIT) informed the redesign; credits/pinned revisions and the execution checklist are in docs/design/EXECUTION.md. Their HTML/CSS lint is not represented as Flutter verification. The user’s required mobile-only layout and original dark/lime default take precedence over desktop/landing-page patterns.
+
+The implementation adds optional persisted accent themes, compact progress summaries, selectable day review, single-use crew invitations, member-only messages, and independently consented Milo/Sage AI histories. Gemini Live was chosen for the direct speech path to reduce separate STT/LLM/TTS integrations. OpenRouter remains a text option; native Gemini text supports a one-key local setup. No real provider credentials or paid live model calls were used during development. Provider HTTP fixtures, PCM/protocol tests and actual Flutter raster captures are verification artifacts, not evidence of live speech quality or health coaching accuracy.
+
+A fresh-context review identified day/navigation semantics, controls buried in Settings, keyboard-hidden errors and reply discovery. Those were addressed in the functionality pass. CI also caught a truncated published UI file; its full content was restored and its Git blob hash compared with the locally analysed file. This is recorded rather than concealed as a clean first attempt.

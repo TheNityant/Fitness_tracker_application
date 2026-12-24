@@ -113,6 +113,7 @@ class _WelcomeState extends State<Welcome> {
                   SizedBox(width: 9),
                   Text(
                     'reptogether',
+                    textScaler: TextScaler.noScaling,
                     style: TextStyle(
                       fontSize: 19,
                       fontWeight: FontWeight.w900,
@@ -347,6 +348,7 @@ class _HomeState extends State<Home> {
                   Expanded(
                     child: Text(
                       'reptogether',
+                      textScaler: TextScaler.noScaling,
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w900,
@@ -447,39 +449,45 @@ class _HomeState extends State<Home> {
               child: InkWell(
                 borderRadius: BorderRadius.circular(20),
                 onTap: () => setState(() => tab = i),
-                child: AnimatedContainer(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : Duration(milliseconds: 220),
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  decoration: BoxDecoration(
-                    color: tab == i
-                        ? accent(context).withValues(alpha: .12)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        [
-                          Icons.grid_view_rounded,
-                          Icons.people_alt_rounded,
-                          Icons.insights_rounded,
-                        ][i],
-                        color: tab == i ? accent(context) : muted,
-                        size: 21,
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        ['Today', 'Crew', 'Progress'][i],
-                        style: TextStyle(
+                child: Semantics(
+                  button: true,
+                  selected: tab == i,
+                  label: ['Today', 'Crew', 'Progress'][i],
+                  excludeSemantics: true,
+                  child: AnimatedContainer(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : Duration(milliseconds: 220),
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    decoration: BoxDecoration(
+                      color: tab == i
+                          ? accent(context).withValues(alpha: .12)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          [
+                            Icons.grid_view_rounded,
+                            Icons.people_alt_rounded,
+                            Icons.insights_rounded,
+                          ][i],
                           color: tab == i ? accent(context) : muted,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
+                          size: 21,
                         ),
-                      ),
-                    ],
+                        SizedBox(height: 4),
+                        Text(
+                          ['Today', 'Crew', 'Progress'][i],
+                          style: TextStyle(
+                            color: tab == i ? accent(context) : muted,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -538,44 +546,19 @@ class _HomeState extends State<Home> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: List.generate(7, (i) {
-                final start = monday(s.now);
-                final d = DateTime(start.year, start.month, start.day + i);
-                final done = s.stats.dates.contains(dayKey(d));
-                return InkWell(
-                  key: ValueKey('day-${dayKey(d)}'),
-                  onTap: () => setState(() => reviewedDay = d),
-                  borderRadius: BorderRadius.circular(12),
-                  child: Column(
-                    children: [
-                      Text(
-                        ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i],
-                        style: TextStyle(color: muted, fontSize: 10),
-                      ),
-                      SizedBox(height: 12),
-                      Container(
-                        width: 31,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: done
-                              ? accent(context)
-                              : Colors.white.withValues(alpha: .04),
-                          borderRadius: BorderRadius.circular(11),
-                          border: Border.all(
-                            color: dayKey(d) == dayKey(day)
-                                ? accent(context).withValues(alpha: .6)
-                                : Colors.white10,
-                          ),
-                        ),
-                        child: Center(
-                          child: done
-                              ? Icon(Icons.check, size: 16, color: ink)
-                              : Text(
-                                  '${d.day}',
-                                  style: TextStyle(color: muted, fontSize: 11),
-                                ),
-                        ),
-                      ),
-                    ],
+                final d = DateTime(
+                  monday(s.now).year,
+                  monday(s.now).month,
+                  monday(s.now).day + i,
+                );
+                return Expanded(
+                  child: DayMarker(
+                    key: ValueKey('day-${dayKey(d)}'),
+                    date: d,
+                    today: s.now,
+                    selected: day,
+                    done: s.stats.dates.contains(dayKey(d)),
+                    onTap: () => setState(() => reviewedDay = d),
                   ),
                 );
               }),
@@ -583,39 +566,54 @@ class _HomeState extends State<Home> {
           ],
         ),
       ),
-      section(
-        comeback ? 'Your comeback starts small' : 'Made for your today',
-        comeback ? 'NO RESET NEEDED' : '${s.profile!.minutes} MIN',
-      ),
-      Panel(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(kindIcon(s.profile!.kind), color: accent(context)),
-                SizedBox(width: 10),
-                Expanded(
-                  child: title(
-                    '${s.profile!.kind} · ${s.profile!.minutes} min',
-                    size: 20,
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: 8),
-            body(
-              comeback
-                  ? 'Your progress is still here. Start gently and take breaks.'
-                  : 'A familiar movement, at your pace. Rest whenever you need.',
-            ),
-            TextButton(
-              onPressed: s.busy ? null : _manual,
-              child: Text('Already moved? Log it here'),
-            ),
-          ],
+      if (!isToday) ...[
+        section(
+          'Recorded on ${dayKey(day)}',
+          '${logs.fold<int>(0, (total, a) => total + a.minutes)} min',
         ),
-      ),
+        if (logs.isEmpty) body('No activity is recorded for this date.'),
+        ...logs.map(
+          (a) => Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: body('${a.kind}: ${a.minutes} min'),
+          ),
+        ),
+      ],
+      if (isToday) ...[
+        section(
+          comeback ? 'Your comeback starts small' : 'Made for your today',
+          comeback ? 'NO RESET NEEDED' : '${s.profile!.minutes} MIN',
+        ),
+        Panel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(kindIcon(s.profile!.kind), color: accent(context)),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: title(
+                      '${s.profile!.kind} · ${s.profile!.minutes} min',
+                      size: 20,
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: 8),
+              body(
+                comeback
+                    ? 'Your progress is still here. Start gently and take breaks.'
+                    : 'A familiar movement, at your pace. Rest whenever you need.',
+              ),
+              TextButton(
+                onPressed: s.busy ? null : _manual,
+                child: Text('Already moved? Log it here'),
+              ),
+            ],
+          ),
+        ),
+      ],
       section('Better with your people', 'YOUR CREW'),
       InkWell(
         onTap: () => setState(() => tab = 1),
@@ -1127,162 +1125,7 @@ class _HomeState extends State<Home> {
                               );
                               final picked = await showDatePicker(
                                 context: sheet,
-                                initialDate: date,
-                                firstDate: today.subtract(Duration(days: 365)),
-                                lastDate: today,
-                                helpText: 'WHEN DID YOU MOVE?',
-                              );
-                              if (picked != null && sheet.mounted) {
-                                update(() => date = picked);
-                              }
-                            },
-                    ),
-                    SizedBox(height: 14),
-                    TextFormField(
-                      controller: minutes,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(labelText: 'Minutes'),
-                      validator: (v) {
-                        final n = int.tryParse(v ?? '');
-                        return n == null || n < 1 || n > 2147483647
-                            ? 'Enter a positive whole number of minutes.'
-                            : null;
-                      },
-                    ),
-                    SizedBox(height: 20),
-                    Primary(
-                      'Save my move',
-                      onTap: () async {
-                        if (!form.currentState!.validate() || s.busy) return;
-                        await attempt(sheet, () async {
-                          await s.log(
-                            Activity(
-                              id: id,
-                              clientId: id,
-                              kind: kind,
-                              minutes: int.parse(minutes.text),
-                              date: dayKey(date),
-                            ),
-                          );
-                          if (sheet.mounted) Navigator.pop(sheet);
-                          if (mounted) {
-                            setState(() => tab = 2);
-                            message(
-                              context,
-                              'Move saved. Nice work showing up.',
-                            );
-                          }
-                        });
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-    await modal?.completed;
-    minutes.dispose();
-  }
-
-  Future<void> _reflection(Activity a) async {
-    final text = TextEditingController(text: a.reflection);
-    ModalRoute<dynamic>? modal;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: card,
-      builder: (sheet) {
-        modal = ModalRoute.of(sheet);
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            24,
-            24,
-            24,
-            MediaQuery.viewInsetsOf(sheet).bottom + 24,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                title('How did that feel?', size: 27),
-                SizedBox(height: 10),
-                body('Private to you. A sentence or a whole page—your call.'),
-                SizedBox(height: 18),
-                TextField(
-                  controller: text,
-                  minLines: 4,
-                  maxLines: 8,
-                  maxLength: 10000,
-                  keyboardType: TextInputType.multiline,
-                  decoration: InputDecoration(
-                    hintText:
-                        'A little lighter? More energized? Just glad you went?',
-                  ),
-                ),
-                SizedBox(height: 16),
-                Primary(
-                  'Save reflection',
-                  onTap: () => attempt(sheet, () async {
-                    await s.reflect(a, text.text);
-                    if (sheet.mounted) Navigator.pop(sheet);
-                  }),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-    await modal?.completed;
-    text.dispose();
-  }
-
-  Future<void> _delete(Activity a) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text('Remove this activity?'),
-        content: Text(
-          'Your totals and crew contribution will update. This cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: Text('Keep it'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: Text('Remove'),
-          ),
-        ],
-      ),
-    );
-    if (yes == true && mounted) await attempt(context, () => s.delete(a));
-  }
-
-  Future<void> _crewDialog({bool join = false, String initial = ''}) async {
-    final text = TextEditingController(text: initial);
-    ModalRoute<dynamic>? modal;
-    await showDialog<void>(
-      context: context,
-      builder: (c) {
-        modal = ModalRoute.of(c);
-        return AlertDialog(
-          title: Text(join ? 'Join your people' : 'Name your crew'),
-          content: TextField(
-            controller: text,
-            maxLength: join ? 12 : 40,
-            decoration: InputDecoration(
-              hintText: join
-                  ? '12-character invite code'
-                  : 'The little move club',
-            ),
-          ),
-          actions: [
+                                initial…1392 tokens truncated…ns: [
             TextButton(
               onPressed: () => Navigator.pop(c),
               child: Text('Cancel'),
@@ -1349,20 +1192,22 @@ class _HomeState extends State<Home> {
               children: [
                 title('Your space.', size: 30),
                 SizedBox(height: 14),
-                body(
-                  'Mode: ${s.online ? 'connected backend' : 'local demo'}\nWeekly goal: ${profile.goal} movement days\nTime zone: ${profile.zone}\nReflections stay private. Crew members see your name, activities and shared progress.',
+                Primary(
+                  'Adjust my rhythm',
+                  icon: Icons.tune_rounded,
+                  onTap: s.busy
+                      ? null
+                      : () async {
+                          Navigator.pop(c);
+                          await showModalBottomSheet<void>(
+                            context: context,
+                            isScrollControlled: true,
+                            backgroundColor: card,
+                            builder: (_) => ProfileEditor(store: s),
+                          );
+                        },
                 ),
-                SizedBox(height: 14),
-                body(
-                  s.online
-                      ? 'Access uses a guest token saved in this browser. Clearing browser storage loses access. Don’t use a shared browser for private reflections.'
-                      : 'Local mode stores progress in this browser only. Clearing browser storage removes it. Shared crews need a connection.',
-                ),
-                SizedBox(height: 14),
-                body(
-                  'Guided activities are general suggestions, not personalized clinical or professional coaching. Take breaks and skip any movement that hurts.',
-                ),
-                SizedBox(height: 20),
+                SizedBox(height: 24),
                 title('Make it yours', size: 22),
                 SizedBox(height: 12),
                 Wrap(
@@ -1405,20 +1250,26 @@ class _HomeState extends State<Home> {
                           await attempt(context, s.switchGuestSpace);
                         },
                 ),
-                Primary(
-                  'Adjust my rhythm',
-                  icon: Icons.tune_rounded,
-                  onTap: s.busy
-                      ? null
-                      : () async {
-                          Navigator.pop(c);
-                          await showModalBottomSheet<void>(
-                            context: context,
-                            isScrollControlled: true,
-                            backgroundColor: card,
-                            builder: (_) => ProfileEditor(store: s),
-                          );
-                        },
+                SizedBox(height: 12),
+                CompanionEntry(store: s),
+                ExpansionTile(
+                  title: Text('Privacy and data'),
+                  children: [
+                    body(
+                      'Mode: ${s.online ? 'connected backend' : 'local demo'}\nWeekly goal: ${profile.goal} movement days\nTime zone: ${profile.zone}\nReflections stay private. Crew members see your name, activities and shared progress.',
+                    ),
+                    SizedBox(height: 14),
+                    body(
+                      s.online
+                          ? 'Access uses a guest token saved in this browser. Clearing browser storage loses access. Don’t use a shared browser for private reflections.'
+                          : 'Local mode stores progress in this browser only. Clearing browser storage removes it. Shared crews need a connection.',
+                    ),
+                    SizedBox(height: 14),
+                    body(
+                      'Guided activities are general suggestions, not personalized clinical or professional coaching. Take breaks and skip any movement that hurts.',
+                    ),
+                    SizedBox(height: 20),
+                  ],
                 ),
                 SizedBox(height: 12),
                 OutlinedButton(

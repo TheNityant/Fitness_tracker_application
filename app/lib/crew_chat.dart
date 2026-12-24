@@ -141,12 +141,7 @@ class _CrewChatState extends State<CrewChat> with WidgetsBindingObserver {
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Row(
                 children: [
-                  Expanded(
-                    child: Text(
-                      error!,
-                      style: const TextStyle(color: Color(0xFFFFC59A)),
-                    ),
-                  ),
+                  Expanded(child: errorNotice(error!)),
                   TextButton(
                     onPressed: busy ? null : load,
                     child: const Text('Retry'),

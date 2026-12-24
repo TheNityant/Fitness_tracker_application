@@ -97,21 +97,47 @@ Manual logging supports dates within the previous year through today in your sel
 
 Custom movement names (up to 20 characters) and positive whole-minute planned durations are available in onboarding and preferences. Custom timers use general pacing cues, without exercise-specific instructions. Weekly goals remain 1–7 days.
 
-## Guest spaces and AI companion
+## Preview themes, crew conversations and companions
 
-Settings offers two guest spaces for trying a shared crew without login. Create each guest and use a crew invite between spaces, or use separate browser profiles for independent devices. Both spaces on one browser are accessible to whoever uses it; this is not a password-protected account switcher. Each space retains its own guest token, activity history and server-side AI consent/conversation.
+Settings keeps the required Original dark/lime theme as default, with optional Pink, Blue, Purple and Mono accents. The choice persists for each guest space. Today lets you review days without starting a workout in the past/future. Timed logs are validated as today-only; manual history remains explicitly self-reported.
 
-Crew includes a clearly labelled AI companion. It is opt-in and configured on the backend only:
+Two guest spaces in Settings let you try a crew without passwords. Both are accessible to whoever uses that browser, and clearing browser storage loses guest access. This is persistent local storage, not a recoverable account system.
 
-```text
-COMPANION_API_KEY=<OpenRouter API key>
-COMPANION_MODEL=<chosen chat-capable model slug>
+Crew invitations are single-use. After one new member joins, their membership persists on the server and a new invitation is created for the next friend. A retry by the same joined guest is safe. Refresh/copy from the member's app to get the current unused code. Crew conversations are available to current members only, show the latest 50 messages, update every five seconds while open, and support deleting your own messages. Leaving a crew removes access; deleting a guest removes their messages. This is not an end-to-end encrypted messenger. No private reflections enter the conversation feed.
+
+Milo (movement/motivation) and Sage (rest, sleep and everyday food) are clearly identified AI companions. Each has independent opt-in consent and saved history. Find them in Crew or Settings. They never receive reflections or crew messages automatically.
+
+### Local Gemini setup: one key for text and live voice
+
+Use JDK 21. In your local backend terminal or IDE environment only, set:
+
+```powershell
+$env:GEMINI_API_KEY="YOUR_GEMINI_KEY"
+$env:GEMINI_TEXT_MODEL="YOUR_AVAILABLE_TEXT_MODEL"
+$env:GEMINI_LIVE_MODEL="gemini-live-1"
+cd backend
+.\mvnw.cmd spring-boot:run
 ```
 
-The default endpoint is https://openrouter.ai/api/v1/chat/completions. COMPANION_URL is a server-only override used for integration tests. Model availability and cost depend on your chosen provider/model. Do not put keys in Flutter, Git or browser storage. No live provider was called during implementation; CI uses a local HTTP stub. An unconfigured backend honestly reports unavailable.
+Choose a text-model identifier available to your account (without `models/`). Live defaults to `gemini-live-1`; override it with an available model that supports the documented BidiGenerateContent audio protocol. Model availability and billing must be checked on your provider account. Do not commit keys, put them in Flutter or send them in chat.
 
-Only chat text is sent to the provider, with all saved prior turns. Activity history, reflections and crew details are excluded. Messages are limited to 2,000 characters and a conversation to 60,000 characters of context; a full conversation asks to clear/start fresh rather than silently dropping earlier turns. Clear deletes stored conversation and disables consent. Provider-side retention follows that provider's policy. Deleting the guest cascades conversation deletion. Disabling consent stops new calls while preserving history. Replies are general wellbeing suggestions, not medical or diet prescriptions. Configure provider budget/rate limits before public use.
+Then run the frontend in another terminal:
 
-Live voice, speech input and audio playback are not implemented. The chat has no pretend microphone control. The Sound plugin available in ChatGPT does not expose a runtime integration to this deployed application; this release remains text-only.
+```powershell
+cd app
+flutter run -d edge --web-port 5300 --dart-define=API_BASE_URL=http://localhost:8080/api
+```
 
-Duration presets remain 5/10/20 for convenience. The custom field accepts positive whole minutes within the database integer range (2,147,483,647); no 60/180-minute product cap remains. A forward migration updates existing databases without editing earlier Flyway migrations.
+Open Milo or Sage, enable that conversation, then choose Start voice conversation. Grant microphone permission. Audio and saved conversation context go to Gemini; voice turns are saved to the selected guest/persona. Read last reply speaks the latest answer without opening the microphone. End voice stops recording, closes the connection and clears queued playback. Voice stops on route disposal or connection errors. Native apps currently get text only; this voice transport targets the web submission.
+
+Calls are bounded to five minutes and token issuance has a ten-second cooldown. Start a fresh call to continue with saved transcripts. Provider connection limits can end a call earlier. There is no promise of unlimited memory: chat messages are capped at 2,000 characters, replies/transcripts at 10,000 and total restored context at 60,000 characters. The app asks to clear/start fresh rather than silently dropping earlier turns. Failed voice transcript saves are kept locally per guest/persona and retried before another call. Clearing the conversation deletes saved/queued turns and disables consent; provider retention follows its own policy. Turn off blocks new requests; End voice terminates an already active call.
+
+Microphone capture requires HTTPS or localhost and a supported AudioWorklet/Web Audio browser. Live voice/model quality, microphone permissions, interruption behavior and physical-device playback still need testing with real credentials. CI checks fixtures, codecs, provider HTTP contracts and UI layout; it does not make live paid model calls.
+
+### Existing OpenRouter text configuration
+
+COMPANION_API_KEY and COMPANION_MODEL still configure the OpenRouter text path. When both are set, it takes precedence for text replies. Gemini voice remains separate and requires GEMINI_API_KEY. Leave the OpenRouter fields unset for the one-key Gemini setup above. COMPANION_URL and GEMINI_BASE_URL are server-only provider/test overrides; never accept them from a frontend request. Production defaults use HTTPS. Use provider budget/rate limits before enabling public AI access.
+
+Duration presets are 5/10/20 for convenience. Custom time accepts positive whole minutes within the database integer range (2,147,483,647), with no 60/180-minute product cap. Forward Flyway migrations update existing databases without editing the original migrations.
+
+The design execution/verification checklist and source credits are in docs/design/EXECUTION.md. Astryx and 21st public references informed the design; no authenticated 21st MCP access or React-component installation is claimed.

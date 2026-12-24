@@ -125,9 +125,14 @@ class FitnessTest {
     mvc.perform(get("/api/crew/messages").header("Authorization",b)).andExpect(jsonPath("$[0].body").value("Shall we walk today?")).andExpect(jsonPath("$[0].mine").value(false));
     mvc.perform(get("/api/crew/messages").header("Authorization",other)).andExpect(status().isForbidden());
     mvc.perform(delete("/api/crew/messages/chat-retry").header("Authorization",b)).andExpect(status().isNotFound());
-    mvc.perform(delete("/api/crew").header("Authorization",b)).andExpect(status().isOk());
+    mvc.perform(delete("/api/crew").header("Authorization",b)).andExpect(status().isNoContent());
     mvc.perform(get("/api/crew/messages").header("Authorization",b)).andExpect(status().isForbidden());
     mvc.perform(delete("/api/crew/messages/chat-retry").header("Authorization",a)).andExpect(status().isOk());
     mvc.perform(get("/api/crew/messages").header("Authorization",a)).andExpect(jsonPath("$.length()").value(0));
+  }
+  @Test void timedSessionsAreTodayOnlyWhileManualHistoryIsExplicit() throws Exception {
+    String auth=token("Today only");String yesterday=LocalDate.now(ZoneOffset.UTC).minusDays(1).toString();
+    mvc.perform(post("/api/activities").header("Authorization",auth).contentType(MediaType.APPLICATION_JSON).content(activity("old-timer",yesterday,"").replace("manual","timer"))).andExpect(status().isBadRequest());
+    mvc.perform(post("/api/activities").header("Authorization",auth).contentType(MediaType.APPLICATION_JSON).content(activity("old-manual",yesterday,""))).andExpect(status().isOk());
   }
 }

@@ -1,39 +1,51 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'design.dart';
 import 'store.dart';
 import 'model.dart';
+import 'voice.dart';
+
+const companionNames = {'move': 'Milo', 'rest': 'Sage'};
 
 class CompanionEntry extends StatelessWidget {
   final AppStore store;
   const CompanionEntry({super.key, required this.store});
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(bottom: 22),
+    padding: const EdgeInsets.only(bottom: 20),
     child: Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(Icons.auto_awesome_outlined, color: accent(context)),
-              SizedBox(width: 10),
-              Expanded(child: title('A little support', size: 22)),
-              pill('AI'),
-            ],
-          ),
-          SizedBox(height: 8),
-          body(
-            'Talk about movement, sleep, food or rest. A clearly labelled AI companion, in your private space.',
-          ),
-          TextButton(
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => CompanionScreen(store: store),
+          title('Your conversations', size: 23),
+          const SizedBox(height: 8),
+          body('Optional AI companions, in your private space.'),
+          const SizedBox(height: 12),
+          for (final persona in companionNames.keys)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: CircleAvatar(
+                backgroundColor: accent(context).withValues(alpha: .1),
+                child: Text(
+                  companionNames[persona]![0],
+                  style: TextStyle(color: accent(context)),
+                ),
+              ),
+              title: Text('${companionNames[persona]} (AI)'),
+              subtitle: Text(
+                persona == 'move'
+                    ? 'Movement and motivation'
+                    : 'Rest, sleep and everyday food',
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      CompanionScreen(store: store, persona: persona),
+                ),
               ),
             ),
-            child: Text('Meet your AI companion'),
-          ),
         ],
       ),
     ),
@@ -42,45 +54,84 @@ class CompanionEntry extends StatelessWidget {
 
 class CompanionScreen extends StatefulWidget {
   final AppStore store;
-  const CompanionScreen({super.key, required this.store});
+  final String persona;
+  const CompanionScreen({
+    super.key,
+    required this.store,
+    this.persona = 'move',
+  });
   @override
   State<CompanionScreen> createState() => _CompanionScreenState();
 }
 
 class _CompanionScreenState extends State<CompanionScreen> {
-  final text = TextEditingController();
+  final text = TextEditingController(), scroll = ScrollController();
+  final voice = VoiceSession();
   Map<String, dynamic> data = {};
-  bool busy = false;
+  List<Map<String, dynamic>> pending = [];
+  bool busy = false, voiceActive = false, savingVoice = false, away = false;
+  bool disposing = false;
+  late final String storageKey;
   String? error;
-  String messageId = newId();
+  String messageId = newId(), voiceStatus = '';
+  String get path => '/companion?persona=${widget.persona}';
+  String get pendingKey => storageKey;
   @override
   void initState() {
     super.initState();
+    storageKey = '${widget.store.prefix}voice_${widget.persona}';
+    try {
+      final raw = widget.store.prefs.getString(pendingKey);
+      if (raw != null) {
+        pending = (jsonDecode(raw) as List)
+            .map((x) => Map<String, dynamic>.from(x as Map))
+            .toList();
+      }
+    } catch (_) {
+      error =
+          'Could not read unsaved voice turns. Clear the conversation to reset them.';
+    }
+    scroll.addListener(() {
+      final value = scroll.hasClients && scroll.position.extentAfter > 100;
+      if (value != away && mounted) setState(() => away = value);
+    });
     if (widget.store.online) load('GET');
   }
 
   @override
   void dispose() {
+    disposing = true;
+    voice.stop();
     text.dispose();
+    scroll.dispose();
     super.dispose();
   }
 
+  void follow() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && scroll.hasClients) {
+        scroll.jumpTo(scroll.position.maxScrollExtent);
+      }
+    });
+  }
+
   Future<void> load(String method, [Map<String, dynamic>? body]) async {
+    final nearBottom = !scroll.hasClients || scroll.position.extentAfter < 100;
     setState(() {
       busy = true;
       error = null;
     });
     try {
-      final result = await widget.store.api.request(method, '/companion', body);
-      if (mounted) {
-        setState(() {
-          data = Map<String, dynamic>.from(result as Map);
-          if (method == 'POST') {
-            text.clear();
-            messageId = newId();
-          }
-        });
-      }
+      final result = await widget.store.api.request(method, path, body);
+      if (!mounted) return;
+      setState(() {
+        data = Map<String, dynamic>.from(result as Map);
+        if (method == 'POST') {
+          text.clear();
+          messageId = newId();
+        }
+      });
+      if (nearBottom || method == 'POST') follow();
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     } finally {
@@ -88,71 +139,314 @@ class _CompanionScreenState extends State<CompanionScreen> {
     }
   }
 
+  Future<void> persistPending() =>
+      widget.store.prefs.setString(pendingKey, jsonEncode(pending));
+  Future<void> drain() async {
+    if (savingVoice || pending.isEmpty || data['enabled'] != true) return;
+    setState(() => savingVoice = true);
+    try {
+      while (pending.isNotEmpty) {
+        final result = await widget.store.api.request(
+          'POST',
+          '/companion/voice-turn?persona=${widget.persona}',
+          pending.first,
+        );
+        pending.removeAt(0);
+        await persistPending();
+        if (!mounted) return;
+        setState(() => data = Map<String, dynamic>.from(result as Map));
+        follow();
+      }
+    } catch (e) {
+      voice.stop();
+      if (mounted) {
+        setState(
+          () => error =
+              'Voice stopped because a transcript could not be saved. Retry saving before starting another call.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => savingVoice = false);
+    }
+  }
+
+  void voiceEvent(Map<String, dynamic> event) async {
+    if (!mounted || disposing) return;
+    switch (event['type']) {
+      case 'turn':
+        pending.add({
+          'id': newId(),
+          'question': event['question'],
+          'answer': event['answer'],
+        });
+        try {
+          await persistPending();
+          await drain();
+        } catch (_) {
+          voice.stop();
+          if (mounted) {
+            setState(
+              () => error =
+                  'Voice transcript could not be stored on this device.',
+            );
+          }
+        }
+      case 'status':
+        setState(() => voiceStatus = event['text'].toString());
+      case 'error':
+        setState(() => error = event['text'].toString());
+      case 'ended':
+        setState(() => voiceActive = false);
+    }
+  }
+
+  Future<void> startVoice({bool read = false}) async {
+    if (pending.isNotEmpty) {
+      setState(
+        () => error =
+            'Save or clear the pending voice turns before starting another call.',
+      );
+      return;
+    }
+    if (!read) {
+      final yes = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Start a voice conversation?'),
+          content: const Text(
+            'Your microphone audio and saved conversation are sent to Gemini. Voice transcripts are saved to this guest space. Reflections and crew messages are excluded. Calls end after five minutes; you can start again with saved context.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Allow microphone'),
+            ),
+          ],
+        ),
+      );
+      if (yes != true || !mounted) return;
+    }
+    try {
+      // Resume playback from this explicit user action before waiting for network.
+      await voice.prepare();
+      setState(() {
+        voiceActive = true;
+        voiceStatus = read ? 'Preparing reading' : 'Connecting';
+        error = null;
+      });
+      final result = await widget.store.api.request(
+        'POST',
+        '/companion/live-session?persona=${widget.persona}',
+      );
+      if (!mounted) {
+        voice.stop();
+        return;
+      }
+      if (!voiceActive) {
+        voice.stop();
+        return;
+      }
+      final config = Map<String, dynamic>.from(result as Map);
+      if (read) {
+        final turns = data['turns'] as List? ?? [];
+        if (turns.isEmpty) {
+          voice.stop();
+          return;
+        }
+        config['readText'] = (turns.last as Map)['answer'];
+      }
+      await voice.start(config, voiceEvent);
+    } catch (_) {
+      voice.stop();
+      if (mounted) {
+        setState(
+          () => error =
+              'Voice could not start. Check microphone permission, connection and Gemini model access.',
+        );
+      }
+    }
+  }
+
+  Future<void> clear() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Clear this conversation?'),
+        content: const Text(
+          'Saved messages are deleted and AI consent is turned off. Provider retention follows the provider’s policy.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Keep'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    voice.stop();
+    await load('DELETE');
+    if (error == null) {
+      pending.clear();
+      await widget.store.prefs.remove(pendingKey);
+      if (mounted) setState(() {});
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text('Your AI companion'), backgroundColor: ink),
+    appBar: AppBar(
+      title: Text('${companionNames[widget.persona]} (AI)'),
+      actions: [
+        PopupMenuButton<String>(
+          tooltip: 'Conversation options',
+          enabled: !busy && !savingVoice,
+          onSelected: (_) => clear(),
+          itemBuilder: (_) => [
+            const PopupMenuItem(
+              value: 'clear',
+              child: Text('Clear conversation & turn off AI'),
+            ),
+          ],
+        ),
+      ],
+      backgroundColor: ink,
+    ),
     body: SafeArea(
       child: Column(
         children: [
           Expanded(
             child: ListView(
-              padding: EdgeInsets.all(20),
+              controller: scroll,
+              padding: const EdgeInsets.all(20),
               children: [
-                if (MediaQuery.viewInsetsOf(context).bottom == 0)
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 20),
-                    child: Column(
-                      children: [
-                        body(
-                          'AI can make mistakes. General wellbeing ideas, not medical advice. Only this conversation is shared with the configured AI provider; reflections and crew data stay excluded.',
-                        ),
-                        if (!widget.store.online)
-                          body(
-                            'Connect the app to use private saved conversations. No AI replies are simulated.',
-                          ),
-                        if (widget.store.online)
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text('Allow AI conversation'),
-                            subtitle: Text(
-                              'Saved to this guest profile. Turn off to stop sharing new messages.',
-                            ),
-                            value: data['enabled'] == true,
-                            onChanged: busy
-                                ? null
-                                : (v) => load('PUT', {'enabled': v}),
-                          ),
-                        if (widget.store.online && data['available'] == false)
-                          body('The AI provider is not configured yet.'),
-                        if (error != null)
-                          Text(
-                            error!,
-                            style: TextStyle(color: Color(0xFFFFC59A)),
-                          ),
-                        if (busy) LinearProgressIndicator(),
-                      ],
-                    ),
+                body(
+                  'AI can make mistakes. General wellbeing ideas, not medical advice. Only this conversation is shared with the configured AI provider; reflections and crew data stay excluded.',
+                ),
+                if (!widget.store.online)
+                  body(
+                    'Connect the app to use private saved conversations. No AI replies are simulated.',
                   ),
-
+                if (widget.store.online)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Allow AI conversation'),
+                    subtitle: const Text(
+                      'Saved to this guest profile. Turn off to stop sharing new messages.',
+                    ),
+                    value: data['enabled'] == true,
+                    onChanged: busy || voiceActive
+                        ? null
+                        : (v) => load('PUT', {'enabled': v}),
+                  ),
+                if (widget.store.online && data['available'] == false)
+                  body('Text replies are not configured yet.'),
+                if (widget.store.online && data['voiceAvailable'] == true)
+                  body(
+                    'Voice uses Gemini. Text uses ${data['provider'] ?? 'the configured provider'}.',
+                  ),
+                if (data['enabled'] == true &&
+                    data['voiceAvailable'] == true &&
+                    voice.supported)
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: busy ? null : () => startVoice(),
+                        icon: const Icon(Icons.mic_none),
+                        label: const Text('Start voice conversation'),
+                      ),
+                      if ((data['turns'] as List? ?? []).isNotEmpty)
+                        OutlinedButton.icon(
+                          onPressed: busy ? null : () => startVoice(read: true),
+                          icon: const Icon(Icons.volume_up_outlined),
+                          label: const Text('Read last reply'),
+                        ),
+                    ],
+                  ),
+                const SizedBox(height: 20),
                 if ((data['turns'] as List? ?? []).isEmpty)
                   body(
-                    'What would help today: an easier start, a rest day, or a steadier sleep routine?',
+                    widget.persona == 'move'
+                        ? 'What would make moving easier today?'
+                        : 'Would rest, sleep or an everyday food routine help today?',
                   ),
                 for (final turn in data['turns'] as List? ?? []) ...[
-                  Text('You', style: TextStyle(color: muted)),
+                  const SizedBox(height: 16),
+                  const Text('You', style: TextStyle(color: muted)),
+                  const SizedBox(height: 4),
                   SelectableText(turn['question'].toString()),
-                  SizedBox(height: 12),
-                  eyebrow('AI COMPANION'),
-                  SizedBox(height: 6),
+                  const SizedBox(height: 16),
+                  Text(
+                    '${companionNames[widget.persona]} (AI)',
+                    style: TextStyle(
+                      color: accent(context),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
                   SelectableText(turn['answer'].toString()),
-                  SizedBox(height: 24),
+                  const Divider(height: 32),
                 ],
               ],
             ),
           ),
+          if (away)
+            TextButton.icon(
+              onPressed: follow,
+              icon: const Icon(Icons.arrow_downward, size: 16),
+              label: const Text('Latest reply'),
+            ),
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                children: [
+                  Expanded(child: errorNotice(error!)),
+                  TextButton(
+                    onPressed: busy
+                        ? null
+                        : () => pending.isNotEmpty ? drain() : load('GET'),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
+          if (pending.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Text(
+                '${pending.length} voice turns waiting to save',
+                style: const TextStyle(color: muted),
+              ),
+            ),
+          if (busy || savingVoice) const LinearProgressIndicator(),
+          if (voiceActive)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                children: [
+                  Expanded(child: Text(voiceStatus)),
+                  FilledButton.tonalIcon(
+                    onPressed: voice.stop,
+                    icon: const Icon(Icons.stop_rounded),
+                    label: const Text('End voice'),
+                  ),
+                ],
+              ),
+            ),
           if (widget.store.online)
             Padding(
-              padding: EdgeInsets.fromLTRB(20, 8, 20, 12),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -164,12 +458,13 @@ class _CompanionScreenState extends State<CompanionScreen> {
                           controller: text,
                           enabled:
                               !busy &&
+                              !voiceActive &&
                               data['enabled'] == true &&
                               data['available'] == true,
                           maxLength: 2000,
                           minLines: 1,
                           maxLines: 3,
-                          decoration: InputDecoration(
+                          decoration: const InputDecoration(
                             hintText: 'What’s on your mind?',
                           ),
                         ),
@@ -178,6 +473,7 @@ class _CompanionScreenState extends State<CompanionScreen> {
                         tooltip: 'Send to AI companion',
                         onPressed:
                             busy ||
+                                voiceActive ||
                                 data['enabled'] != true ||
                                 data['available'] != true
                             ? null
@@ -193,33 +489,11 @@ class _CompanionScreenState extends State<CompanionScreen> {
                       ),
                     ],
                   ),
-                  TextButton(
-                    onPressed: busy
-                        ? null
-                        : () async {
-                            final yes = await showDialog<bool>(
-                              context: context,
-                              builder: (c) => AlertDialog(
-                                title: Text('Clear this conversation?'),
-                                content: Text(
-                                  'Saved messages are deleted and AI consent is turned off. Provider retention follows the provider’s policy.',
-                                ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(c, false),
-                                    child: Text('Keep'),
-                                  ),
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(c, true),
-                                    child: Text('Clear'),
-                                  ),
-                                ],
-                              ),
-                            );
-                            if (yes == true) load('DELETE');
-                          },
-                    child: Text('Clear conversation & turn off AI'),
-                  ),
+                  if (MediaQuery.viewInsetsOf(context).bottom == 0)
+                    TextButton(
+                      onPressed: busy || savingVoice ? null : clear,
+                      child: const Text('Clear conversation & turn off AI'),
+                    ),
                 ],
               ),
             ),

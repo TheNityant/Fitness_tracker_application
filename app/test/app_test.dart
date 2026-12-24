@@ -8,6 +8,7 @@ import 'package:rep_together/store.dart';
 import 'package:rep_together/ui.dart';
 import 'package:rep_together/design.dart';
 import 'package:rep_together/companion.dart';
+import 'package:rep_together/crew_chat.dart';
 
 void main() {
   setUp(() {
@@ -432,6 +433,72 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     s.dispose();
   });
+  testWidgets(
+    'crew composer sends without keyboard overflow on a narrow phone',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      final s = AppStore(await SharedPreferences.getInstance(), CrewFakeApi());
+      s.profile = const Profile(name: 'Guest');
+      await tester.pumpWidget(RepTogetherApp(store: s, useFonts: false));
+      await tester.pumpAndSettle();
+      Navigator.of(
+        tester.element(find.byType(Home)),
+      ).push(MaterialPageRoute<void>(builder: (_) => CrewChat(store: s)));
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 250);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Walk at 6?');
+      await tester.tap(find.byTooltip('Send crew message'));
+      await tester.pumpAndSettle();
+      expect(find.text('Walk at 6?'), findsOneWidget);
+      expect(tester.takeException(), null);
+      await tester.pumpWidget(const SizedBox());
+      s.dispose();
+    },
+  );
+  testWidgets('both AI companions are discoverable in Crew', (tester) async {
+    final s = await store();
+    await s.start(const Profile(name: 'Guest'));
+    await tester.pumpWidget(RepTogetherApp(store: s, useFonts: false));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Crew'));
+    await tester.pumpAndSettle();
+    expect(find.text('Milo (AI)'), findsOneWidget);
+    expect(find.text('Sage (AI)'), findsOneWidget);
+    await tester.tap(find.text('Sage (AI)'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<CompanionScreen>(find.byType(CompanionScreen)).persona,
+      'rest',
+    );
+    expect(tester.takeException(), null);
+    await tester.pumpWidget(const SizedBox());
+    s.dispose();
+  });
+  testWidgets('enlarged text fits Today and Progress on a small phone', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final s = await store();
+    await s.start(const Profile(name: 'Guest'));
+    await tester.pumpWidget(RepTogetherApp(store: s, useFonts: false));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), null);
+    await tester.tap(find.text('Progress'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), null);
+    await tester.pumpWidget(const SizedBox());
+    s.dispose();
+  });
 }
 
 class CompanionFakeApi extends FitnessApi {
@@ -442,4 +509,25 @@ class CompanionFakeApi extends FitnessApi {
     String path, [
     Map<String, dynamic>? body,
   ]) async => {'enabled': true, 'available': true, 'turns': []};
+}
+
+class CrewFakeApi extends FitnessApi {
+  CrewFakeApi() : super(base: 'https://example.invalid/api');
+  final List<Map<String, dynamic>> rows = [];
+  @override
+  Future<dynamic> request(
+    String method,
+    String path, [
+    Map<String, dynamic>? body,
+  ]) async {
+    if (method == 'POST') {
+      rows.add({
+        'id': body!['id'],
+        'body': body['text'],
+        'name': 'Guest',
+        'mine': true,
+      });
+    }
+    return rows;
+  }
 }

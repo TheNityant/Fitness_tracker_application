@@ -100,3 +100,94 @@ class MilestoneGrid extends StatelessWidget {
     ),
   );
 }
+
+class DayMarker extends StatelessWidget {
+  final DateTime date, today, selected;
+  final bool done;
+  final VoidCallback onTap;
+  const DayMarker({
+    super.key,
+    required this.date,
+    required this.today,
+    required this.selected,
+    required this.done,
+    required this.onTap,
+  });
+  @override
+  Widget build(BuildContext context) {
+    final current = dayKey(date) == dayKey(today),
+        chosen = dayKey(date) == dayKey(selected);
+    return Semantics(
+      button: true,
+      selected: chosen,
+      label:
+          '${dayKey(date)}${current ? ', today' : ''}, ${done ? 'completed' : 'no activity recorded'}',
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              children: [
+                Text(
+                  ['M', 'T', 'W', 'T', 'F', 'S', 'S'][date.weekday - 1],
+                  style: TextStyle(
+                    color: current ? white : muted,
+                    fontSize: 11,
+                    decoration: current
+                        ? TextDecoration.underline
+                        : TextDecoration.none,
+                    decorationColor: accent(context),
+                    decorationThickness: 2,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  width: 32,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: done
+                        ? accent(context)
+                        : chosen
+                        ? accent(context).withValues(alpha: .1)
+                        : Colors.white.withValues(alpha: .04),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(
+                      color: current
+                          ? accent(context)
+                          : chosen
+                          ? white
+                          : Colors.white10,
+                      width: current ? 2 : 1,
+                    ),
+                  ),
+                  child: Center(
+                    child: done
+                        ? const Icon(Icons.check, size: 16, color: ink)
+                        : FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '${date.day}',
+                              style: TextStyle(
+                                color: current ? white : muted,
+                                fontSize: 11,
+                                decoration: current
+                                    ? TextDecoration.underline
+                                    : TextDecoration.none,
+                                decorationColor: accent(context),
+                                decorationThickness: 2,
+                              ),
+                            ),
+                          ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

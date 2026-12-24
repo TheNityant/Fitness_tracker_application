@@ -239,7 +239,13 @@ class AppStore extends ChangeNotifier {
     await _clearLocal();
   });
   Future<void> _clearLocal() async {
-    for (final key in ['profile', 'activities', 'token']) {
+    for (final key in [
+      'profile',
+      'activities',
+      'token',
+      'voice_move',
+      'voice_rest',
+    ]) {
       await prefs.remove('$prefix$key');
     }
     profile = null;

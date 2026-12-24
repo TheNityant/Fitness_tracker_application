@@ -59,6 +59,7 @@ public class FitnessStore {
     LocalDate day;
     try { day=LocalDate.parse(a.localDate()); } catch (DateTimeException e) { throw bad("Invalid activity date."); }
     LocalDate today=LocalDate.now(clock.withZone(zone(u.get("zone").toString())));
+    if(a.source().equals("timer")&&!day.equals(today)) throw bad("Timed sessions can only be saved for today.");
     if(day.isAfter(today)||day.isBefore(today.minusDays(365))) throw bad("Choose a date within the last year, through today.");
     try {
       db.update("INSERT INTO activities(id,profile_id,client_id,kind,minutes,local_date,reflection,source,created_at) VALUES(?,?,?,?,?,?,?,?,?)",

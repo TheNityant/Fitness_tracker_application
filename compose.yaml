@@ -19,6 +19,11 @@ services:
       DB_URL: jdbc:postgresql://db:5432/reptogether
       DB_USER: fitness
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_TEXT_MODEL: ${GEMINI_TEXT_MODEL:-}
+      GEMINI_LIVE_MODEL: ${GEMINI_LIVE_MODEL:-gemini-live-1}
+      COMPANION_API_KEY: ${COMPANION_API_KEY:-}
+      COMPANION_MODEL: ${COMPANION_MODEL:-}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5300,http://127.0.0.1:5300}
     depends_on:
       db:

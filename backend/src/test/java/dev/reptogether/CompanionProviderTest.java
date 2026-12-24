@@ -1,0 +1,22 @@
+package dev.reptogether;
+import org.junit.jupiter.api.Test;
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
+import static org.assertj.core.api.Assertions.*;
+class CompanionProviderTest {
+  @Test void oneGeminiKeySupportsNativeTextWithHistoryAndVoiceAvailability() throws Exception {
+    var request=new AtomicReference<String>();var key=new AtomicReference<String>();
+    var server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+    server.createContext("/models/test:generateContent",e->{request.set(new String(e.getRequestBody().readAllBytes(),StandardCharsets.UTF_8));key.set(e.getRequestHeaders().getFirst("x-goog-api-key"));byte[] body="{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Take a comfortable break.\"}]}}]}".getBytes(StandardCharsets.UTF_8);e.getResponseHeaders().add("Content-Type","application/json");e.sendResponseHeaders(200,body.length);e.getResponseBody().write(body);e.close();});
+    server.start();
+    try {
+      var provider=new CompanionProvider("","","","test-only","test","http://127.0.0.1:"+server.getAddress().getPort(),"test-live");
+      assertThat(provider.available()).isTrue();assertThat(provider.voiceAvailable()).isTrue();assertThat(provider.textProvider()).isEqualTo("Gemini");
+      String reply=provider.reply("You are an AI companion",List.of(Map.of("role","user","content","I walked"),Map.of("role","assistant","content","How did it feel?"),Map.of("role","user","content","Tired")));
+      assertThat(reply).isEqualTo("Take a comfortable break.");assertThat(key.get()).isEqualTo("test-only");assertThat(request.get()).contains("systemInstruction","model","I walked","Tired");
+    }finally{server.stop(0);}
+  }
+}

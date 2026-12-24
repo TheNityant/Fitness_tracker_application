@@ -325,3 +325,11 @@ const themeAccents = {
   'purple': Color(0xFFCAB1FF),
   'mono': white,
 };
+
+const warningText = Color(0xFFFFC59A);
+Widget errorNotice(String text) => ConstrainedBox(
+  constraints: const BoxConstraints(maxHeight: 64),
+  child: SingleChildScrollView(
+    child: Text(text, style: const TextStyle(color: warningText)),
+  ),
+);

@@ -39,7 +39,9 @@ The complete reference snapshot was first imported into **Fitness_tracker_applic
 - Local persistence and a separate connected API mode.
 - Timed movement with pause/resume; manual self-reported logs.
 - Private reflections, editing and activity deletion.
-- History-derived progress, weekly credits and comeback choice.
+- History-derived progress, weekly recap, earned milestone cards, weekly credits and comeback choice.
+- Editable goals/preferences and selected past-day logging.
+- Error retry with cached history kept intact; explicit replacement of an unavailable guest session.
 - API guest identity, crew membership, invitations and encouragement.
 - Fresh migrations, PostgreSQL Compose configuration and verification workflow.
 
@@ -47,7 +49,9 @@ Build/test results belong in `docs/VERIFICATION.md`. Source implementation does 
 
 ## Remaining product work
 
-Public-pilot account recovery/session expiry, profile editing, server-side abuse limits, cleanup of abandoned crew records, browser/device accessibility review, user interviews and measured retention are follow-ups. The existing API profile update endpoint supports later settings UI. Guest sessions currently cannot be recovered after browser storage is cleared.
+Implemented in the second optimization pass: editable preferences without losing history; past-day logging; weekly recap copying without reflections; history-derived milestone cards; reduced-motion-aware tab/ring transitions; cached-history error recovery; per-instance write/guest limits; an 8-person crew cap; immediate cleanup of empty crews; and one weekly crew aggregation instead of a full-history query per member.
+
+Remaining public-pilot work: account recovery/session expiry, distributed edge limits, retention policy, browser/device accessibility review, user interviews and measured retention. Guest sessions currently cannot be recovered after browser storage is cleared. Per-instance limits are not a substitute for deployment-wide protection. No AWS or Vercel resources have been provisioned.
 
 The original journal's reported approximately 364-character failure was not reproduced: the inspected reference did not contain its functioning notebook editor. The new reflection editor/storage has an explicit 10,000-character contract and tests. This does not claim the original app's bug has been fixed.
 

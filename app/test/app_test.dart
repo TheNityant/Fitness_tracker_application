@@ -115,4 +115,64 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     s.dispose();
   });
+  testWidgets('preferences can change without losing a completed move', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final s = await store();
+    await s.start(const Profile(name: 'Nityant'));
+    await s.log(
+      const Activity(
+        id: 'saved',
+        clientId: 'saved',
+        kind: 'Walk',
+        minutes: 10,
+        date: '2026-12-24',
+      ),
+    );
+    await tester.pumpWidget(RepTogetherApp(store: s, useFonts: false));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Settings and privacy'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Adjust my rhythm'));
+    await tester.tap(find.text('Adjust my rhythm'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Updated name');
+    await tester.tap(find.text('Mobility'));
+    await tester.tap(find.byTooltip('Fewer movement days'));
+    await tester.ensureVisible(find.text('Save my preferences'));
+    await tester.tap(find.text('Save my preferences'));
+    await tester.pumpAndSettle();
+    expect(s.profile!.name, 'Updated name');
+    expect(s.profile!.goal, 2);
+    expect(s.profile!.kind, 'Mobility');
+    expect(s.activities.length, 1);
+    expect(tester.takeException(), null);
+    await tester.pumpWidget(const SizedBox());
+    s.dispose();
+  });
+  testWidgets('reduced-motion navigation and weekly recap fit at 320px', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 850);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final s = await store();
+    await s.start(const Profile(name: 'Nityant'));
+    await tester.pumpWidget(RepTogetherApp(store: s, useFonts: false));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Progress'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Copy my weekly recap'), 250);
+    expect(tester.takeException(), null);
+    await tester.pumpWidget(const SizedBox());
+    s.dispose();
+  });
 }

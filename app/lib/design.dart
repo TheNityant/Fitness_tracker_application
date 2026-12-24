@@ -1,0 +1,134 @@
+import 'package:flutter/material.dart';
+
+const ink = Color(0xFF050706),
+    card = Color(0xFF101811),
+    lime = Color(0xFFB7FF00);
+const muted = Color(0xFFA4AEA5), white = Color(0xFFF4F7F2);
+const kinds = ['Walk', 'Mobility', 'Strength'];
+IconData kindIcon(String kind) => switch (kind) {
+  'Walk' => Icons.directions_walk_rounded,
+  'Mobility' => Icons.self_improvement_rounded,
+  _ => Icons.fitness_center_rounded,
+};
+
+class Panel extends StatelessWidget {
+  final Widget child;
+  final bool glow;
+  const Panel({super.key, required this.child, this.glow = false});
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(22),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(22),
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: glow
+            ? [const Color(0xFF263D18), const Color(0xFF101B10)]
+            : [const Color(0xFF151F16), const Color(0xFF0E1410)],
+      ),
+      border: Border.all(color: Colors.white.withValues(alpha: .09)),
+    ),
+    child: child,
+  );
+}
+
+class Primary extends StatelessWidget {
+  final String text;
+  final VoidCallback? onTap;
+  final IconData icon;
+  const Primary(
+    this.text, {
+    super.key,
+    required this.onTap,
+    this.icon = Icons.arrow_forward_rounded,
+  });
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    height: 54,
+    child: FilledButton(
+      onPressed: onTap,
+      style: FilledButton.styleFrom(
+        backgroundColor: lime,
+        foregroundColor: const Color(0xFF101800),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Flexible(
+            child: Text(
+              text,
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Icon(icon, size: 20),
+        ],
+      ),
+    ),
+  );
+}
+
+Widget eyebrow(String text) => Text(
+  text.toUpperCase(),
+  style: const TextStyle(
+    color: muted,
+    fontSize: 10,
+    fontWeight: FontWeight.w800,
+    letterSpacing: 2,
+  ),
+);
+Widget title(String text, {double size = 28}) => Text(
+  text,
+  style: TextStyle(
+    fontSize: size,
+    height: 1.1,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -1,
+  ),
+);
+Widget body(String text) =>
+    Text(text, style: const TextStyle(color: muted, height: 1.6, fontSize: 13));
+Widget section(String name, String detail) => Padding(
+  padding: const EdgeInsets.only(top: 28, bottom: 14),
+  child: Row(
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    children: [
+      Expanded(
+        child: Text(
+          name,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+        ),
+      ),
+      const SizedBox(width: 12),
+      Text(detail, style: const TextStyle(color: muted, fontSize: 11)),
+    ],
+  ),
+);
+Widget pill(String text, {Color color = lime}) => Container(
+  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+  decoration: BoxDecoration(
+    color: color.withValues(alpha: .1),
+    borderRadius: BorderRadius.circular(30),
+    border: Border.all(color: color.withValues(alpha: .2)),
+  ),
+  child: Text(
+    text,
+    style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700),
+  ),
+);
+void message(BuildContext context, String text) =>
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+Future<void> attempt(
+  BuildContext context,
+  Future<void> Function() action,
+) async {
+  try {
+    await action();
+  } catch (e) {
+    if (context.mounted) message(context, e.toString());
+  }
+}

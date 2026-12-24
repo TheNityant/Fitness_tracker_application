@@ -13,6 +13,7 @@ class AppStore extends ChangeNotifier {
   List<Activity> activities = [];
   Map<String, dynamic> crew = {};
   bool busy = false;
+  bool sessionUnavailable = false;
   String? error;
   AppStore(this.prefs, this.api);
   String get prefix => api.enabled ? 'rep_api_${api.base}_' : 'rep_local_';
@@ -65,6 +66,7 @@ class AppStore extends ChangeNotifier {
     try {
       await action();
     } catch (e) {
+      if (e is ApiFailure && e.status == 401) sessionUnavailable = true;
       error = e.toString();
       rethrow;
     } finally {
@@ -84,7 +86,7 @@ class AppStore extends ChangeNotifier {
     profile = p;
     await _save();
   });
-  Future<void> refresh() async {
+  Future<void> refresh() => guard(() async {
     if (!online || api.token == null) return;
     final p = Profile.fromJson(
       Map<String, dynamic>.from(await api.request('GET', '/me') as Map),
@@ -99,9 +101,46 @@ class AppStore extends ChangeNotifier {
     activities = logs;
     crew = c;
     error = null;
+    sessionUnavailable = false;
     await _save();
-    notifyListeners();
-  }
+  });
+
+  Future<void> updateProfile(Profile next) => guard(() async {
+    if (next.name.trim().isEmpty ||
+        next.name.length > 40 ||
+        next.goal < 1 ||
+        next.goal > 7 ||
+        next.minutes < 2 ||
+        next.minutes > 60) {
+      throw const ApiFailure('Check your name, movement days and time budget.');
+    }
+    tz.getLocation(next.zone);
+    Profile saved = next;
+    if (online) {
+      saved = Profile.fromJson(
+        Map<String, dynamic>.from(
+          await api.request('PUT', '/me', next.toJson()) as Map,
+        ),
+      );
+    }
+    profile = saved;
+    await _save();
+    if (online) {
+      try {
+        crew = Map<String, dynamic>.from(
+          await api.request('GET', '/crew') as Map,
+        );
+      } catch (_) {
+        error =
+            'Preferences saved. Refresh your crew to update the shared goal.';
+      }
+    }
+  });
+
+  Future<void> forgetUnavailableSession() => guard(() async {
+    if (!online || !sessionUnavailable) return;
+    await _clearLocal();
+  });
 
   Future<void> log(Activity a) => guard(() async {
     Activity saved = a;
@@ -174,6 +213,9 @@ class AppStore extends ChangeNotifier {
   });
   Future<void> reset() => guard(() async {
     if (online && api.token != null) await api.request('DELETE', '/me');
+    await _clearLocal();
+  });
+  Future<void> _clearLocal() async {
     for (final key in ['profile', 'activities', 'token']) {
       await prefs.remove('$prefix$key');
     }
@@ -181,7 +223,9 @@ class AppStore extends ChangeNotifier {
     activities = [];
     crew = {};
     api.token = null;
-  });
+    sessionUnavailable = false;
+  }
+
   @override
   void dispose() {
     api.close();

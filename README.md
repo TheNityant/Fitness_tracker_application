@@ -2,7 +2,7 @@
 
 **Small moves. Your people.** A mobile-first fitness companion for beginners, built with Flutter and Spring Boot.
 
-The challenge explicitly requires **mobile layout only, including on a laptop**. The app stays within a 440 px frame. It supports guest access, weekly commitments, a session timer, manual activity logging, private long-form reflections, progress history, and shared crews in API mode.
+The challenge explicitly requires **mobile layout only, including on a laptop**. The app stays within a 440 px frame, with motion reduced when the platform requests it. It supports guest access, weekly commitments, a session timer, manual activity logging, private long-form reflections, progress history, and shared crews in API mode.
 
 ## Run immediately on Windows
 
@@ -34,7 +34,7 @@ cd app
 flutter run -d edge --web-port 5300 --dart-define=API_BASE_URL=http://localhost:8080/api
 ```
 
-Use a normal and an incognito browser window to create two guests. Create a crew in one, copy its invitation and join in the other. Log an activity and refresh the other window. Reflections never enter the crew feed. Guest access is stored in the browser; clearing its storage loses access. Data deletion is in the profile menu.
+Use a normal and an incognito browser window to create two guests. Create a crew in one, copy its invitation and join in the other. Log an activity and refresh the other window. Reflections never enter the crew feed. Crews hold up to 8 people. Guest access is stored in the browser; clearing its storage loses access. The profile menu lets you edit goals/preferences without losing history or delete your data. Progress includes a copyable weekly recap and milestones derived from real history. Reflections are excluded from recaps.
 
 Local-demo records and API-mode records have separate storage. They do not silently migrate. The backend has no password accounts or health-provider connection.
 
@@ -85,10 +85,12 @@ Manual logs are self-reported. The timer saves elapsed whole minutes, never the 
 
 ## Privacy and launch limits
 
-Guest bearer tokens are random and stored hashed on the server. Use HTTPS outside localhost. Reflections are private; crew members see names and activity summaries. Data can be deleted from Settings. Guest sessions currently have no recovery or automatic expiry; do not present this MVP as a production health-record service. Before public launch, configure edge rate limits, retention, backups, monitoring, a privacy notice, and appropriate security headers; see `docs/LAUNCH.md`.
+Guest bearer tokens are random and stored hashed on the server. Use HTTPS outside localhost. Reflections are private; crew members see names and activity summaries. Data can be deleted from Settings. Guest sessions currently have no recovery or automatic expiry; do not present this MVP as a production health-record service. The API includes bounded per-instance request limits (20 guest creations/hour and 120 writes/minute per remote address by default). Before public launch, configure distributed edge rate limits, retention, backups, monitoring, a privacy notice, and appropriate security headers; see `docs/LAUNCH.md`.
 
 Manrope is bundled for predictable first load and offline rendering. Its SIL Open Font License is included in `app/assets/fonts/OFL.txt`.
 
 ## Attribution
 
 Started from Nityant Tiwari's Habit Tracker `updates` snapshot, imported intact before cleanup. Reworked for the fitness challenge. Original repository was not modified. All source is in this repository; no license for third-party distribution is implied beyond the applicable original/third-party terms.
+
+Manual logging supports dates within the previous year through today in your selected time zone. Profile edits affect future logs; existing recorded calendar dates are preserved. Retiring the last membership also retires the empty crew invite.

@@ -1,5 +1,11 @@
 # Verification record
 
+## Second optimization pass
+
+Changes cover profile editing, past-day logging, weekly recaps/milestones, narrow-screen and reduced-motion behavior, explicit cached-session recovery, crew aggregation/capacity/cleanup, and bounded request limits. Source formatting and whitespace checks passed locally. Tests for the new behavior are checked in; use the GitHub Actions run for the current commit to verify their result. No new local runtime-test pass is claimed for this pass: automatic approval review stopped a dependency-restore process after flagging a possible cloud instance-metadata connection. That process was not retried; clean GitHub Actions is the verification route.
+
+## Baseline implementation at 509f576
+
 Verified against the implementation prepared on **24 December 2026**, using Flutter **3.41.5**, Dart **3.11.3**, Maven **3.9.12** and Java **21.0.13.1**.
 
 ## Passed locally

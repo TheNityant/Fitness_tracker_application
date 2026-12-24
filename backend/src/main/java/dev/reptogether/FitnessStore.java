@@ -82,24 +82,41 @@ public class FitnessStore {
     var u=user(auth);String id=uuid(),code=uuid().replace("-", "").substring(0,12).toUpperCase(Locale.ROOT);
     db.update("INSERT INTO crews(id,name,invite_code,zone) VALUES(?,?,?,?)",id,name.strip(),code,u.get("zone"));
     db.update("UPDATE memberships SET crew_id=? WHERE profile_id=?",id,u.get("id"));
+    cleanupEmptyCrews();
     return crew(auth);
   }
+  @Transactional
   public Map<String,Object> join(String auth,String code) {
-    var u=user(auth);var rows=db.queryForList("SELECT id FROM crews WHERE invite_code=?",code.toUpperCase(Locale.ROOT).strip());
+    var u=user(auth);var rows=db.queryForList("SELECT id FROM crews WHERE invite_code=? FOR UPDATE",code.toUpperCase(Locale.ROOT).strip());
     if(rows.isEmpty()) throw new ResponseStatusException(NOT_FOUND,"Invite code not found.");
-    db.update("UPDATE memberships SET crew_id=? WHERE profile_id=?",rows.getFirst().get("id"),u.get("id"));
+    String target=rows.getFirst().get("id").toString();
+    if (!target.equals(membership(u.get("id").toString()))) {
+      Integer count=db.queryForObject("SELECT COUNT(*) FROM memberships WHERE crew_id=?",Integer.class,target);
+      if(count!=null && count>=8)throw new ResponseStatusException(CONFLICT,"This crew is full. Small crews hold up to 8 people.");
+    }
+    db.update("UPDATE memberships SET crew_id=? WHERE profile_id=?",target,u.get("id"));
+    cleanupEmptyCrews();
     return crew(auth);
   }
-  public void leave(String auth) { db.update("UPDATE memberships SET crew_id=NULL WHERE profile_id=?",user(auth).get("id")); }
+  private void cleanupEmptyCrews() {
+    db.update("DELETE FROM crews WHERE NOT EXISTS (SELECT 1 FROM memberships m WHERE m.crew_id=crews.id)");
+  }
+  @Transactional public void leave(String auth) {
+    db.update("UPDATE memberships SET crew_id=NULL WHERE profile_id=?",user(auth).get("id"));
+    cleanupEmptyCrews();
+  }
   public Map<String,Object> crew(String auth) {
     var u=user(auth);String id=membership(u.get("id").toString());if(id==null)return Map.of();
     var c=db.queryForMap("SELECT id,name,invite_code,zone FROM crews WHERE id=?",id);
     LocalDate today=LocalDate.now(clock.withZone(zone(c.get("zone").toString())));
     var members=db.queryForList("SELECT p.id,p.name,p.goal FROM profiles p JOIN memberships m ON m.profile_id=p.id WHERE m.crew_id=? ORDER BY p.created_at",id);
+    // One bounded weekly aggregation replaces a full-history query for every member.
+    var weekly=db.queryForList("SELECT a.profile_id,COUNT(DISTINCT a.local_date) AS days FROM activities a JOIN memberships m ON m.profile_id=a.profile_id WHERE m.crew_id=? AND a.local_date>=? AND a.local_date<=? GROUP BY a.profile_id",id,Progress.weekStart(today).toString(),today.toString());
+    Map<String,Integer> counts=new HashMap<>();
+    for(var row:weekly)counts.put(row.get("profile_id").toString(),((Number)row.get("days")).intValue());
     int total=0,target=0;
     for(var m:members){
-      var dates=db.queryForList("SELECT local_date FROM activities WHERE profile_id=?",String.class,m.get("id")).stream().map(LocalDate::parse).toList();
-      int goal=((Number)m.get("goal")).intValue();int credit=Progress.weeklyCredit(dates,today,goal);
+      int goal=((Number)m.get("goal")).intValue();int credit=Math.min(goal,counts.getOrDefault(m.get("id").toString(),0));
       m.put("credit",credit);total+=credit;target+=goal;
     }
     // Reflections deliberately never appear in the crew feed.
@@ -115,5 +132,5 @@ public class FitnessStore {
     if(count==null||count==0)throw new ResponseStatusException(NOT_FOUND,"Crew activity not found.");
     try{db.update("INSERT INTO cheers(profile_id,activity_id) VALUES(?,?)",u.get("id"),activityId);}catch(DuplicateKeyException ignored){}
   }
-  @Transactional public void erase(String auth) { db.update("DELETE FROM profiles WHERE id=?",user(auth).get("id")); }
+  @Transactional public void erase(String auth) { db.update("DELETE FROM profiles WHERE id=?",user(auth).get("id")); cleanupEmptyCrews(); }
 }

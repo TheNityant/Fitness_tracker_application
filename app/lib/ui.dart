@@ -4,17 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'model.dart';
 import 'store.dart';
-
-const ink = Color(0xFF050706),
-    card = Color(0xFF101811),
-    lime = Color(0xFFB7FF00);
-const muted = Color(0xFFA4AEA5), white = Color(0xFFF4F7F2);
-const kinds = ['Walk', 'Mobility', 'Strength'];
-IconData kindIcon(String kind) => switch (kind) {
-  'Walk' => Icons.directions_walk_rounded,
-  'Mobility' => Icons.self_improvement_rounded,
-  _ => Icons.fitness_center_rounded,
-};
+import 'design.dart';
+import 'profile_editor.dart';
+import 'journey_cards.dart';
 
 class RepTogetherApp extends StatelessWidget {
   final AppStore store;
@@ -51,6 +43,11 @@ class RepTogetherApp extends StatelessWidget {
       snackBarTheme: const SnackBarThemeData(
         backgroundColor: Color(0xFF26362A),
         contentTextStyle: TextStyle(color: white),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: card,
+        constraints: const BoxConstraints(maxWidth: 400),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         constraints: BoxConstraints(maxWidth: 440),
@@ -92,128 +89,6 @@ class RepTogetherApp extends StatelessWidget {
       },
     ),
   );
-}
-
-class Panel extends StatelessWidget {
-  final Widget child;
-  final bool glow;
-  const Panel({super.key, required this.child, this.glow = false});
-  @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(22),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(22),
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: glow
-            ? [const Color(0xFF263D18), const Color(0xFF101B10)]
-            : [const Color(0xFF151F16), const Color(0xFF0E1410)],
-      ),
-      border: Border.all(color: Colors.white.withValues(alpha: .09)),
-    ),
-    child: child,
-  );
-}
-
-class Primary extends StatelessWidget {
-  final String text;
-  final VoidCallback? onTap;
-  final IconData icon;
-  const Primary(
-    this.text, {
-    super.key,
-    required this.onTap,
-    this.icon = Icons.arrow_forward_rounded,
-  });
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: double.infinity,
-    height: 54,
-    child: FilledButton(
-      onPressed: onTap,
-      style: FilledButton.styleFrom(
-        backgroundColor: lime,
-        foregroundColor: const Color(0xFF101800),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Flexible(
-            child: Text(
-              text,
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Icon(icon, size: 20),
-        ],
-      ),
-    ),
-  );
-}
-
-Widget eyebrow(String text) => Text(
-  text.toUpperCase(),
-  style: const TextStyle(
-    color: muted,
-    fontSize: 10,
-    fontWeight: FontWeight.w800,
-    letterSpacing: 2,
-  ),
-);
-Widget title(String text, {double size = 28}) => Text(
-  text,
-  style: TextStyle(
-    fontSize: size,
-    height: 1.1,
-    fontWeight: FontWeight.w800,
-    letterSpacing: -1,
-  ),
-);
-Widget body(String text) =>
-    Text(text, style: const TextStyle(color: muted, height: 1.6, fontSize: 13));
-Widget section(String name, String detail) => Padding(
-  padding: const EdgeInsets.only(top: 28, bottom: 14),
-  child: Row(
-    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-    children: [
-      Expanded(
-        child: Text(
-          name,
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-        ),
-      ),
-      const SizedBox(width: 12),
-      Text(detail, style: const TextStyle(color: muted, fontSize: 11)),
-    ],
-  ),
-);
-Widget pill(String text, {Color color = lime}) => Container(
-  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-  decoration: BoxDecoration(
-    color: color.withValues(alpha: .1),
-    borderRadius: BorderRadius.circular(30),
-    border: Border.all(color: color.withValues(alpha: .2)),
-  ),
-  child: Text(
-    text,
-    style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700),
-  ),
-);
-void message(BuildContext context, String text) =>
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-Future<void> attempt(
-  BuildContext context,
-  Future<void> Function() action,
-) async {
-  try {
-    await action();
-  } catch (e) {
-    if (context.mounted) message(context, e.toString());
-  }
 }
 
 class Welcome extends StatefulWidget {
@@ -448,71 +323,115 @@ class _HomeState extends State<Home> {
       bottom: false,
       child: RefreshIndicator(
         onRefresh: _refresh,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 30),
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.blur_on_rounded, color: lime, size: 25),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    'reptogether',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -.7,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Settings and privacy',
-                  onPressed: _settings,
-                  icon: CircleAvatar(
-                    radius: 17,
-                    backgroundColor: lime.withValues(alpha: .12),
+        child: AnimatedSwitcher(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
+          transitionBuilder: (child, animation) =>
+              FadeTransition(opacity: animation, child: child),
+          child: ListView(
+            key: PageStorageKey('home-tab-$tab'),
+            primary: false,
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 30),
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.blur_on_rounded, color: lime, size: 25),
+                  const SizedBox(width: 8),
+                  const Expanded(
                     child: Text(
-                      s.profile!.name.characters.first.toUpperCase(),
-                      style: const TextStyle(
-                        color: lime,
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
+                      'reptogether',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -.7,
                       ),
                     ),
                   ),
+                  IconButton(
+                    tooltip: 'Settings and privacy',
+                    onPressed: _settings,
+                    icon: CircleAvatar(
+                      radius: 17,
+                      backgroundColor: lime.withValues(alpha: .12),
+                      child: Text(
+                        s.profile!.name.characters.first.toUpperCase(),
+                        style: const TextStyle(
+                          color: lime,
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: pill(
+                  s.online
+                      ? 'CONNECTED · PULL TO REFRESH'
+                      : 'LOCAL DEMO · ON THIS DEVICE',
+                  color: muted,
                 ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: pill(
-                s.online
-                    ? 'CONNECTED · PULL TO REFRESH'
-                    : 'LOCAL DEMO · ON THIS DEVICE',
-                color: muted,
               ),
-            ),
-            if (s.error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(
-                  s.error!,
-                  style: const TextStyle(color: Color(0xFFFFC59A)),
+              if (s.error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Panel(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.cloud_off_rounded,
+                          color: Color(0xFFFFC59A),
+                          size: 22,
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          s.error!,
+                          style: const TextStyle(
+                            color: Color(0xFFFFC59A),
+                            height: 1.5,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        body(
+                          s.sessionUnavailable
+                              ? 'Your cached history is still visible. Start a new guest only if you want to clear this device’s cached session.'
+                              : 'Your saved history stays on screen. Retry when your connection is back.',
+                        ),
+                        TextButton(
+                          onPressed: s.busy
+                              ? null
+                              : s.sessionUnavailable
+                              ? _replaceSession
+                              : _refresh,
+                          child: Text(
+                            s.sessionUnavailable
+                                ? 'Start a new guest'
+                                : 'Retry connection',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-            if (s.busy)
-              const Padding(
-                padding: EdgeInsets.only(top: 12),
-                child: LinearProgressIndicator(minHeight: 2),
-              ),
-            const SizedBox(height: 28),
-            ...switch (tab) {
-              0 => _today(),
-              1 => _crew(),
-              _ => _progress(),
-            },
-          ],
+              if (s.busy)
+                const Padding(
+                  padding: EdgeInsets.only(top: 12),
+                  child: LinearProgressIndicator(minHeight: 2),
+                ),
+              const SizedBox(height: 28),
+              ...switch (tab) {
+                0 => _today(),
+                1 => _crew(),
+                _ => _progress(),
+              },
+            ],
+          ),
         ),
       ),
     ),
@@ -534,7 +453,9 @@ class _HomeState extends State<Home> {
                 borderRadius: BorderRadius.circular(20),
                 onTap: () => setState(() => tab = i),
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 220),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   decoration: BoxDecoration(
                     color: tab == i
@@ -618,8 +539,14 @@ class _HomeState extends State<Home> {
             SizedBox(
               width: 83,
               height: 100,
-              child: CustomPaint(
-                painter: OrbitPainter(s.credit / goal),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: s.credit / goal),
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 500),
+                curve: Curves.easeOutCubic,
+                builder: (_, value, child) =>
+                    CustomPaint(painter: OrbitPainter(value), child: child),
                 child: const Icon(Icons.bolt_rounded, color: lime, size: 34),
               ),
             ),
@@ -744,7 +671,7 @@ class _HomeState extends State<Home> {
               title('Start a crew', size: 26),
               const SizedBox(height: 12),
               body(
-                'You choose your own goals. Every completed movement day brings your crew closer.',
+                'Up to 8 friends, each with their own goal. Every completed movement day brings your crew closer.',
               ),
               const SizedBox(height: 22),
               Primary(
@@ -840,14 +767,30 @@ class _HomeState extends State<Home> {
                   final uri = Uri.base.replace(
                     queryParameters: {'crew': c['invite_code'].toString()},
                   );
-                  await Clipboard.setData(ClipboardData(text: uri.toString()));
-                  if (mounted) {
-                    message(
-                      context,
-                      'Invite copied · code ${c['invite_code']}',
+                  try {
+                    await Clipboard.setData(
+                      ClipboardData(text: uri.toString()),
                     );
+                    if (mounted) {
+                      message(
+                        context,
+                        'Invite copied · code ${c['invite_code']}',
+                      );
+                    }
+                  } catch (_) {
+                    if (mounted) {
+                      message(
+                        context,
+                        'Clipboard unavailable. Use the invite code below.',
+                      );
+                    }
                   }
                 },
+              ),
+              const SizedBox(height: 12),
+              SelectableText(
+                'Invite code · ${c['invite_code']}',
+                style: const TextStyle(color: muted, fontSize: 12),
               ),
             ],
           ],
@@ -987,6 +930,12 @@ class _HomeState extends State<Home> {
           ),
         ],
       ),
+      WeekRecap(stats: stats, profile: s.profile!),
+      section(
+        'Milestones, not pressure',
+        '${stats.milestones.where((m) => m.earned).length} EARNED',
+      ),
+      MilestoneGrid(stats: stats),
       section('Your rhythm this week', 'MON — SUN'),
       Panel(
         child: Row(
@@ -1148,6 +1097,7 @@ class _HomeState extends State<Home> {
     final id = newId();
     final minutes = TextEditingController(text: s.profile!.minutes.toString());
     String kind = s.profile!.kind;
+    DateTime date = DateTime(s.now.year, s.now.month, s.now.day);
     final form = GlobalKey<FormState>();
     ModalRoute<dynamic>? modal;
     await showModalBottomSheet<void>(
@@ -1174,7 +1124,7 @@ class _HomeState extends State<Home> {
                     title('You moved. That counts.', size: 26),
                     const SizedBox(height: 12),
                     body(
-                      'Log today’s activity. This is self-reported, not synced from a wearable.',
+                      'Today or a day you forgot to log. This is self-reported, not synced from a wearable.',
                     ),
                     const SizedBox(height: 18),
                     Wrap(
@@ -1188,6 +1138,32 @@ class _HomeState extends State<Home> {
                             ),
                           )
                           .toList(),
+                    ),
+                    const SizedBox(height: 14),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.calendar_today_outlined, size: 17),
+                      label: Text('Activity date · ${dayKey(date)}'),
+                      onPressed: s.busy
+                          ? null
+                          : () async {
+                              final today = DateTime(
+                                s.now.year,
+                                s.now.month,
+                                s.now.day,
+                              );
+                              final picked = await showDatePicker(
+                                context: sheet,
+                                initialDate: date,
+                                firstDate: today.subtract(
+                                  const Duration(days: 365),
+                                ),
+                                lastDate: today,
+                                helpText: 'WHEN DID YOU MOVE?',
+                              );
+                              if (picked != null && sheet.mounted) {
+                                update(() => date = picked);
+                              }
+                            },
                     ),
                     const SizedBox(height: 14),
                     TextFormField(
@@ -1215,7 +1191,7 @@ class _HomeState extends State<Home> {
                               clientId: id,
                               kind: kind,
                               minutes: int.parse(minutes.text),
-                              date: dayKey(s.now),
+                              date: dayKey(date),
                             ),
                           );
                           if (sheet.mounted) Navigator.pop(sheet);
@@ -1362,6 +1338,31 @@ class _HomeState extends State<Home> {
     text.dispose();
   }
 
+  Future<void> _replaceSession() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Start a new guest?'),
+        content: const Text(
+          'This clears the cached profile and history on this device. It does not delete data on an unavailable server. There is currently no account recovery.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Keep cached history'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Start fresh'),
+          ),
+        ],
+      ),
+    );
+    if (yes == true && mounted) {
+      await attempt(context, () => s.forgetUnavailableSession());
+    }
+  }
+
   Future<void> _settings() async {
     final profile = s.profile!;
     await showModalBottomSheet<void>(
@@ -1392,6 +1393,22 @@ class _HomeState extends State<Home> {
                   'Guided activities are general suggestions, not personalized clinical or professional coaching. Take breaks and skip any movement that hurts.',
                 ),
                 const SizedBox(height: 20),
+                Primary(
+                  'Adjust my rhythm',
+                  icon: Icons.tune_rounded,
+                  onTap: s.busy
+                      ? null
+                      : () async {
+                          Navigator.pop(c);
+                          await showModalBottomSheet<void>(
+                            context: context,
+                            isScrollControlled: true,
+                            backgroundColor: card,
+                            builder: (_) => ProfileEditor(store: s),
+                          );
+                        },
+                ),
+                const SizedBox(height: 12),
                 OutlinedButton(
                   onPressed: s.busy
                       ? null

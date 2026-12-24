@@ -13,7 +13,7 @@ import com.jayway.jsonpath.JsonPath;
 import java.time.*;
 import java.util.*;
 
-@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:fitness;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1"})
+@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:fitness;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1","app.limits.guests-per-hour=100"})
 @AutoConfigureMockMvc
 class FitnessTest {
   @Autowired MockMvc mvc;
@@ -74,4 +74,28 @@ class FitnessTest {
     mvc.perform(delete("/api/me").header("Authorization",auth)).andExpect(status().isNoContent());
     mvc.perform(get("/api/me").header("Authorization",auth)).andExpect(status().isUnauthorized());
   }
+  @Test void changingPreferencesPreservesHistoryAndUpdatesCrewTarget() throws Exception {
+    String a=token("Preferences");save(a,"before_change","keep this");
+    mvc.perform(post("/api/crew").header("Authorization",a).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Adaptable crew\"}")).andExpect(status().isOk());
+    mvc.perform(put("/api/me").header("Authorization",a).contentType(MediaType.APPLICATION_JSON)
+      .content("{\"name\":\"New name\",\"goal\":1,\"minutes\":5,\"kind\":\"Mobility\",\"zone\":\"UTC\"}"))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("New name"));
+    mvc.perform(get("/api/activities").header("Authorization",a)).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].reflection").value("keep this"));
+    mvc.perform(get("/api/crew").header("Authorization",a)).andExpect(jsonPath("$.target").value(1)).andExpect(jsonPath("$.credit").value(1));
+  }
+  @Test void smallCrewsAreCappedAndEmptyInvitesAreRetired() throws Exception {
+    String owner=token("Crew owner");
+    String c=mvc.perform(post("/api/crew").header("Authorization",owner).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Small crew\"}"))
+      .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    String code=JsonPath.read(c,"$.invite_code");
+    for(int i=0;i<7;i++)mvc.perform(post("/api/crew/join").header("Authorization",token("Member"+i)).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\""+code+"\"}")).andExpect(status().isOk());
+    mvc.perform(post("/api/crew/join").header("Authorization",token("Ninth person")).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\""+code+"\"}")).andExpect(status().isConflict());
+    mvc.perform(post("/api/crew/join").header("Authorization",owner).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\""+code+"\"}")).andExpect(status().isOk());
+    String lone=token("Lone creator");
+    String empty=mvc.perform(post("/api/crew").header("Authorization",lone).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Temporary\"}"))
+      .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    mvc.perform(delete("/api/crew").header("Authorization",lone)).andExpect(status().isNoContent());
+    mvc.perform(post("/api/crew/join").header("Authorization",lone).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\""+JsonPath.<String>read(empty,"$.invite_code")+"\"}")).andExpect(status().isNotFound());
+  }
+
 }

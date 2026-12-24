@@ -87,6 +87,46 @@ class ProgressStats {
   final DateTime now;
   ProgressStats(this.activities, this.now);
   Set<String> get dates => activities.map((a) => a.date).toSet();
+  List<Activity> get weeklyActivities => activities
+      .where(
+        (a) =>
+            a.date.compareTo(dayKey(monday(now))) >= 0 &&
+            a.date.compareTo(dayKey(now)) <= 0,
+      )
+      .toList();
+  int get weeklyMinutes =>
+      weeklyActivities.fold(0, (sum, a) => sum + a.minutes);
+  String recap(Profile profile) =>
+      'My little moves · week of ${dayKey(monday(now))}\n'
+      '$weeklyDays movement day${weeklyDays == 1 ? '' : 's'} · $weeklyMinutes minutes for me\n'
+      'My weekly goal: ${profile.goal} movement days\n'
+      'Every rep moves me forward. #RepTogether';
+  List<Milestone> get milestones => [
+    Milestone(
+      'first',
+      'The first little move',
+      'Log your first activity',
+      activities.isNotEmpty,
+    ),
+    Milestone(
+      'three',
+      'Finding your rhythm',
+      'Move on 3 different days',
+      dates.length >= 3,
+    ),
+    Milestone(
+      'hour',
+      'An hour for yourself',
+      'Collect 60 movement minutes',
+      minutes >= 60,
+    ),
+    Milestone(
+      'seven',
+      'Seven small beginnings',
+      'Move on 7 different days',
+      dates.length >= 7,
+    ),
+  ];
   int get minutes => activities.fold(0, (s, a) => s + a.minutes);
   int get weeklyDays => dates
       .where(
@@ -136,4 +176,10 @@ class ProgressStats {
         ).difference(DateTime.parse(last.last)).inDays >=
         3;
   }
+}
+
+class Milestone {
+  final String id, title, description;
+  final bool earned;
+  const Milestone(this.id, this.title, this.description, this.earned);
 }

@@ -25,3 +25,7 @@ Refer to `VERIFICATION.md` and the current GitHub Actions run for checks actuall
 ## Interview preparation
 
 Explain the full request path from Flutter action to API/session check to JDBC/migration-backed storage and refreshed UI. Be prepared to change a weekly goal or button label, explain the duplicate-submit constraint, discuss private reflections versus crew summaries, and identify the limits of unrecoverable guest sessions.
+
+## Second optimization pass
+
+The next authorized pass added preference editing, actual-history milestone/recap components, date selection for manual logs, recovery/error UI, motion preferences, query aggregation, crew capacity/cleanup and request limits. Tests cover actual behavior rather than claiming measured retention. No runtime model or health synchronization was added. The original Habit Tracker repository remains read-only.

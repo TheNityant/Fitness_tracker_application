@@ -97,45 +97,46 @@ class _CompanionScreenState extends State<CompanionScreen> {
     body: SafeArea(
       child: Column(
         children: [
-          if (MediaQuery.viewInsetsOf(context).bottom == 0)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
-                children: [
-                  body(
-                    'AI can make mistakes. General wellbeing ideas, not medical advice. Only this conversation is shared with the configured AI provider; reflections and crew data stay excluded.',
-                  ),
-                  if (!widget.store.online)
-                    body(
-                      'Connect the app to use private saved conversations. No AI replies are simulated.',
-                    ),
-                  if (widget.store.online)
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Allow AI conversation'),
-                      subtitle: const Text(
-                        'Saved to this guest profile. Turn off to stop sharing new messages.',
-                      ),
-                      value: data['enabled'] == true,
-                      onChanged: busy
-                          ? null
-                          : (v) => load('PUT', {'enabled': v}),
-                    ),
-                  if (widget.store.online && data['available'] == false)
-                    body('The AI provider is not configured yet.'),
-                  if (error != null)
-                    Text(
-                      error!,
-                      style: const TextStyle(color: Color(0xFFFFC59A)),
-                    ),
-                  if (busy) const LinearProgressIndicator(),
-                ],
-              ),
-            ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.all(20),
               children: [
+                if (MediaQuery.viewInsetsOf(context).bottom == 0)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Column(
+                      children: [
+                        body(
+                          'AI can make mistakes. General wellbeing ideas, not medical advice. Only this conversation is shared with the configured AI provider; reflections and crew data stay excluded.',
+                        ),
+                        if (!widget.store.online)
+                          body(
+                            'Connect the app to use private saved conversations. No AI replies are simulated.',
+                          ),
+                        if (widget.store.online)
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('Allow AI conversation'),
+                            subtitle: const Text(
+                              'Saved to this guest profile. Turn off to stop sharing new messages.',
+                            ),
+                            value: data['enabled'] == true,
+                            onChanged: busy
+                                ? null
+                                : (v) => load('PUT', {'enabled': v}),
+                          ),
+                        if (widget.store.online && data['available'] == false)
+                          body('The AI provider is not configured yet.'),
+                        if (error != null)
+                          Text(
+                            error!,
+                            style: const TextStyle(color: Color(0xFFFFC59A)),
+                          ),
+                        if (busy) const LinearProgressIndicator(),
+                      ],
+                    ),
+                  ),
+
                 if ((data['turns'] as List? ?? []).isEmpty)
                   body(
                     'What would help today: an easier start, a rest day, or a steadier sleep routine?',

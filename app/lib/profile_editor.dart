@@ -102,7 +102,6 @@ class _ProfileEditorState extends State<ProfileEditor> {
                         movement: true,
                         onChanged: (k, n) => setState(() {
                           kind = k;
-                          minutes = n;
                         }),
                       ),
                     ),
@@ -131,7 +130,6 @@ class _ProfileEditorState extends State<ProfileEditor> {
                         minutes: minutes,
                         movement: false,
                         onChanged: (k, n) => setState(() {
-                          kind = k;
                           minutes = n;
                         }),
                       ),

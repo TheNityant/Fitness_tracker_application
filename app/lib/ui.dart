@@ -178,7 +178,6 @@ class _WelcomeState extends State<Welcome> {
                           movement: true,
                           onChanged: (k, n) => setState(() {
                             kind = k;
-                            minutes = n;
                           }),
                         ),
                       ),
@@ -204,7 +203,6 @@ class _WelcomeState extends State<Welcome> {
                           minutes: minutes,
                           movement: false,
                           onChanged: (k, n) => setState(() {
-                            kind = k;
                             minutes = n;
                           }),
                         ),

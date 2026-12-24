@@ -76,7 +76,7 @@ void main() {
     expect(tester.takeException(), null);
     await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();
-    expect(find.text('Look at you\nshowing up.'), findsOneWidget);
+    expect(find.text('Your progress'), findsOneWidget);
     expect(tester.takeException(), null);
     await tester.pumpWidget(const SizedBox());
     s.dispose();
@@ -219,7 +219,7 @@ void main() {
       (w) => w is CustomPaint && w.painter is OrbitPainter,
     );
     expect(
-      tester.getRect(find.text('EVERY REP COUNTS')).top,
+      tester.getRect(find.text('Every rep counts')).top,
       greaterThan(tester.getRect(orbit).bottom),
     );
     await tester.tap(find.text('Mobility'));
@@ -380,6 +380,50 @@ void main() {
       findsOneWidget,
     );
     expect(tester.takeException(), null);
+    await tester.pumpWidget(const SizedBox());
+    s.dispose();
+  });
+  testWidgets('theme changes update actual controls and survive reload', (
+    tester,
+  ) async {
+    final s = await store();
+    await tester.pumpWidget(RepTogetherApp(store: s, useFonts: false));
+    await tester.pumpAndSettle();
+    await s.setTheme('pink');
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<ChoiceChip>(find.byType(ChoiceChip).first).selectedColor,
+      themeAccents['pink'],
+    );
+    final reloaded = await store();
+    expect(reloaded.themeKey, 'pink');
+    for (final color in themeAccents.values) {
+      expect(
+        (color.computeLuminance() + .05) / (ink.computeLuminance() + .05),
+        greaterThanOrEqualTo(4.5),
+      );
+    }
+    await tester.pumpWidget(const SizedBox());
+    s.dispose();
+    reloaded.dispose();
+  });
+  testWidgets('reviewing another day cannot start a workout', (tester) async {
+    final s = await store();
+    await s.start(const Profile(name: 'Guest'));
+    await tester.pumpWidget(RepTogetherApp(store: s, useFonts: false));
+    await tester.pumpAndSettle();
+    final first = monday(s.now);
+    final other = dayKey(first) == dayKey(s.now)
+        ? first.add(const Duration(days: 1))
+        : first;
+    await tester.ensureVisible(find.byKey(ValueKey('day-${dayKey(other)}')));
+    await tester.tap(find.byKey(ValueKey('day-${dayKey(other)}')));
+    await tester.pumpAndSettle();
+    expect(find.text('Start my 10-min move'), findsNothing);
+    expect(find.textContaining('Return to today'), findsOneWidget);
+    await tester.tap(find.byKey(ValueKey('day-${dayKey(s.now)}')));
+    await tester.pumpAndSettle();
+    expect(find.text('Start my 10-min move'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     s.dispose();
   });

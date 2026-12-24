@@ -34,6 +34,12 @@ class AppStore extends ChangeNotifier {
     await init();
   }
 
+  String get themeKey => prefs.getString('${prefix}theme') ?? 'lime';
+  Future<void> setTheme(String key) async {
+    await prefs.setString('${prefix}theme', key);
+    notifyListeners();
+  }
+
   bool get online => api.enabled;
   DateTime get now =>
       tz.TZDateTime.now(tz.getLocation(profile?.zone ?? 'Asia/Kolkata'));

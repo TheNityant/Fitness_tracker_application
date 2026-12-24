@@ -14,57 +14,66 @@ class RepTogetherApp extends StatelessWidget {
   final bool useFonts;
   const RepTogetherApp({super.key, required this.store, this.useFonts = true});
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'RepTogether · Every rep moves you forward',
-    debugShowCheckedModeBanner: false,
-    initialRoute: '/',
-    theme: ThemeData(
-      brightness: Brightness.dark,
-      scaffoldBackgroundColor: ink,
-      colorScheme: const ColorScheme.dark(
-        primary: lime,
-        secondary: lime,
-        onSecondary: ink,
-        secondaryContainer: Color(0xFF293B15),
-        onSecondaryContainer: white,
-        surface: card,
-        onPrimary: ink,
-        onSurface: white,
-      ),
-      fontFamily: useFonts ? 'Manrope' : null,
-      textTheme: ThemeData.dark().textTheme.apply(
-        fontFamily: useFonts ? 'Manrope' : null,
-        bodyColor: white,
-        displayColor: white,
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: const Color(0xFF18221A),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: store,
+    builder: (context, _) {
+      final chosenAccent = themeAccents[store.themeKey] ?? lime;
+      return MaterialApp(
+        title: 'RepTogether · Every rep moves you forward',
+        debugShowCheckedModeBanner: false,
+        initialRoute: '/',
+        theme: ThemeData(
+          brightness: Brightness.dark,
+          scaffoldBackgroundColor: ink,
+          colorScheme: ColorScheme.dark(
+            primary: chosenAccent,
+            secondary: chosenAccent,
+            onSecondary: ink,
+            secondaryContainer: Color(0xFF293B15),
+            onSecondaryContainer: white,
+            surface: card,
+            onPrimary: ink,
+            onSurface: white,
+          ),
+          fontFamily: useFonts ? 'Manrope' : null,
+          textTheme: ThemeData.dark().textTheme.apply(
+            fontFamily: useFonts ? 'Manrope' : null,
+            bodyColor: white,
+            displayColor: white,
+          ),
+          inputDecorationTheme: InputDecorationTheme(
+            filled: true,
+            fillColor: Color(0xFF18221A),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide.none,
+            ),
+          ),
+          snackBarTheme: SnackBarThemeData(
+            backgroundColor: Color(0xFF26362A),
+            contentTextStyle: TextStyle(color: white),
+          ),
+          dialogTheme: DialogThemeData(
+            backgroundColor: card,
+            constraints: BoxConstraints(maxWidth: 400),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+            ),
+          ),
+          bottomSheetTheme: BottomSheetThemeData(
+            constraints: BoxConstraints(maxWidth: 440),
+          ),
+          useMaterial3: true,
         ),
-      ),
-      snackBarTheme: const SnackBarThemeData(
-        backgroundColor: Color(0xFF26362A),
-        contentTextStyle: TextStyle(color: white),
-      ),
-      dialogTheme: DialogThemeData(
-        backgroundColor: card,
-        constraints: const BoxConstraints(maxWidth: 400),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      ),
-      bottomSheetTheme: const BottomSheetThemeData(
-        constraints: BoxConstraints(maxWidth: 440),
-      ),
-      useMaterial3: true,
-    ),
-    builder: (context, child) => PhoneFrame(child: child!),
-    home: AnimatedBuilder(
-      animation: store,
-      builder: (_, _) =>
-          store.profile == null ? Welcome(store: store) : Home(store: store),
-    ),
+        builder: (context, child) => PhoneFrame(child: child!),
+        home: AnimatedBuilder(
+          animation: store,
+          builder: (_, _) => store.profile == null
+              ? Welcome(store: store)
+              : Home(store: store),
+        ),
+      );
+    },
   );
 }
 
@@ -91,7 +100,7 @@ class _WelcomeState extends State<Welcome> {
     body: SafeArea(
       child: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.all(26),
+        padding: EdgeInsets.all(26),
         child: Form(
           key: form,
           child: Column(
@@ -99,9 +108,9 @@ class _WelcomeState extends State<Welcome> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.blur_on_rounded, color: lime, size: 30),
-                  const SizedBox(width: 9),
-                  const Text(
+                  Icon(Icons.blur_on_rounded, color: accent(context), size: 30),
+                  SizedBox(width: 9),
+                  Text(
                     'reptogether',
                     style: TextStyle(
                       fontSize: 19,
@@ -109,19 +118,19 @@ class _WelcomeState extends State<Welcome> {
                       letterSpacing: -.8,
                     ),
                   ),
-                  const Spacer(),
+                  Spacer(),
                   pill('BETA'),
                 ],
               ),
-              const SizedBox(height: 24),
+              SizedBox(height: 24),
               eyebrow('YOUR PACE. YOUR PEOPLE.'),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               title('Big energy.\nSmall beginnings.', size: 36),
-              const SizedBox(height: 15),
+              SizedBox(height: 15),
               body(
                 'A little movement. A crew in your corner.\nFind a rhythm that fits your actual life.',
               ),
-              const SizedBox(height: 16),
+              SizedBox(height: 16),
               Center(
                 child: Column(
                   children: [
@@ -129,25 +138,25 @@ class _WelcomeState extends State<Welcome> {
                       width: 120,
                       height: 120,
                       child: CustomPaint(
-                        painter: OrbitPainter(.72),
-                        child: const Icon(
+                        painter: OrbitPainter(.72, color: accent(context)),
+                        child: Icon(
                           Icons.directions_walk_rounded,
                           size: 58,
-                          color: lime,
+                          color: accent(context),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                     pill('EVERY REP COUNTS'),
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
+              SizedBox(height: 20),
               TextFormField(
                 controller: name,
                 maxLength: 40,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'What should we call you?',
                   counterText: '',
                 ),
@@ -155,9 +164,9 @@ class _WelcomeState extends State<Welcome> {
                     ? 'Add a name to get started.'
                     : null,
               ),
-              const SizedBox(height: 20),
+              SizedBox(height: 20),
               eyebrow('WHAT FEELS LIKE YOU?'),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Wrap(
                 spacing: 8,
                 children:
@@ -182,9 +191,9 @@ class _WelcomeState extends State<Welcome> {
                         ),
                       ),
               ),
-              const SizedBox(height: 18),
+              SizedBox(height: 18),
               eyebrow('A LITTLE TIME IS ENOUGH'),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Wrap(
                 spacing: 8,
                 children:
@@ -208,30 +217,27 @@ class _WelcomeState extends State<Welcome> {
                         ),
                       ),
               ),
-              const SizedBox(height: 18),
+              SizedBox(height: 18),
               Row(
                 children: [
                   Expanded(child: body('Movement days per week')),
                   IconButton(
                     onPressed: goal > 1 ? () => setState(() => goal--) : null,
-                    icon: const Icon(Icons.remove_circle_outline),
+                    icon: Icon(Icons.remove_circle_outline),
                   ),
                   Text(
                     '$goal',
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                   ),
                   IconButton(
                     onPressed: goal < 7 ? () => setState(() => goal++) : null,
-                    icon: const Icon(Icons.add_circle_outline),
+                    icon: Icon(Icons.add_circle_outline),
                   ),
                 ],
               ),
               DropdownButtonFormField<String>(
                 initialValue: zone,
-                decoration: const InputDecoration(labelText: 'Your time zone'),
+                decoration: InputDecoration(labelText: 'Your time zone'),
                 isExpanded: true,
                 items:
                     [
@@ -247,7 +253,7 @@ class _WelcomeState extends State<Welcome> {
                         .toList(),
                 onChanged: (z) => setState(() => zone = z!),
               ),
-              const SizedBox(height: 18),
+              SizedBox(height: 18),
               Primary(
                 widget.store.busy
                     ? 'Finding your rhythm…'
@@ -271,13 +277,13 @@ class _WelcomeState extends State<Welcome> {
                         }
                       },
               ),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               body(
                 widget.store.online
                     ? 'No signup. We create a private guest session. Keep this browser to keep your access.'
                     : 'Saved in this browser. No signup. Shared crews need a connection.',
               ),
-              const SizedBox(height: 10),
+              SizedBox(height: 10),
               body(
                 'General movement suggestions, not medical advice. Choose a comfortable pace and stop if you feel pain.',
               ),
@@ -297,6 +303,8 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
+  DateTime? reviewedDay;
+
   int tab = 0;
   bool inviteHandled = false;
   AppStore get s => widget.store;
@@ -322,20 +330,20 @@ class _HomeState extends State<Home> {
         child: AnimatedSwitcher(
           duration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
-              : const Duration(milliseconds: 180),
+              : Duration(milliseconds: 180),
           transitionBuilder: (child, animation) =>
               FadeTransition(opacity: animation, child: child),
           child: ListView(
             key: PageStorageKey('home-tab-$tab'),
             primary: false,
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(24, 20, 24, 30),
+            physics: AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(24, 20, 24, 30),
             children: [
               Row(
                 children: [
-                  const Icon(Icons.blur_on_rounded, color: lime, size: 25),
-                  const SizedBox(width: 8),
-                  const Expanded(
+                  Icon(Icons.blur_on_rounded, color: accent(context), size: 25),
+                  SizedBox(width: 8),
+                  Expanded(
                     child: Text(
                       'reptogether',
                       style: TextStyle(
@@ -350,11 +358,11 @@ class _HomeState extends State<Home> {
                     onPressed: _settings,
                     icon: CircleAvatar(
                       radius: 17,
-                      backgroundColor: lime.withValues(alpha: .12),
+                      backgroundColor: accent(context).withValues(alpha: .12),
                       child: Text(
                         s.profile!.name.characters.first.toUpperCase(),
-                        style: const TextStyle(
-                          color: lime,
+                        style: TextStyle(
+                          color: accent(context),
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
                         ),
@@ -365,25 +373,25 @@ class _HomeState extends State<Home> {
               ),
               if (s.error != null)
                 Padding(
-                  padding: const EdgeInsets.only(top: 12),
+                  padding: EdgeInsets.only(top: 12),
                   child: Panel(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.cloud_off_rounded,
                           color: Color(0xFFFFC59A),
                           size: 22,
                         ),
-                        const SizedBox(height: 10),
+                        SizedBox(height: 10),
                         Text(
                           s.error!,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: Color(0xFFFFC59A),
                             height: 1.5,
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        SizedBox(height: 8),
                         body(
                           s.sessionUnavailable
                               ? 'Your cached history is still visible. Start a new guest only if you want to clear this device’s cached session.'
@@ -406,11 +414,11 @@ class _HomeState extends State<Home> {
                   ),
                 ),
               if (s.busy)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 12),
                   child: LinearProgressIndicator(minHeight: 2),
                 ),
-              const SizedBox(height: 28),
+              SizedBox(height: 28),
               ...switch (tab) {
                 0 => _today(),
                 1 => _crew(),
@@ -424,10 +432,10 @@ class _HomeState extends State<Home> {
     bottomNavigationBar: SafeArea(
       top: false,
       child: Container(
-        margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-        padding: const EdgeInsets.all(7),
+        margin: EdgeInsets.fromLTRB(20, 0, 20, 12),
+        padding: EdgeInsets.all(7),
         decoration: BoxDecoration(
-          color: const Color(0xFF151D17),
+          color: Color(0xFF151D17),
           borderRadius: BorderRadius.circular(26),
           border: Border.all(color: Colors.white12),
         ),
@@ -441,11 +449,11 @@ class _HomeState extends State<Home> {
                 child: AnimatedContainer(
                   duration: MediaQuery.disableAnimationsOf(context)
                       ? Duration.zero
-                      : const Duration(milliseconds: 220),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
+                      : Duration(milliseconds: 220),
+                  padding: EdgeInsets.symmetric(vertical: 12),
                   decoration: BoxDecoration(
                     color: tab == i
-                        ? lime.withValues(alpha: .12)
+                        ? accent(context).withValues(alpha: .12)
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(20),
                   ),
@@ -458,14 +466,14 @@ class _HomeState extends State<Home> {
                           Icons.people_alt_rounded,
                           Icons.insights_rounded,
                         ][i],
-                        color: tab == i ? lime : muted,
+                        color: tab == i ? accent(context) : muted,
                         size: 21,
                       ),
-                      const SizedBox(height: 4),
+                      SizedBox(height: 4),
                       Text(
                         ['Today', 'Crew', 'Progress'][i],
                         style: TextStyle(
-                          color: tab == i ? lime : muted,
+                          color: tab == i ? accent(context) : muted,
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
                         ),
@@ -484,24 +492,32 @@ class _HomeState extends State<Home> {
   List<Widget> _today() {
     final comeback = s.stats.needsComeback;
     final goal = s.profile!.goal;
+    final day = reviewedDay ?? s.now;
+    final isToday = dayKey(day) == dayKey(s.now);
+    final logs = s.activities.where((a) => a.date == dayKey(day)).toList();
     return [
       eyebrow('EVERY REP MOVES YOU FORWARD'),
-      const SizedBox(height: 10),
+      SizedBox(height: 10),
       title(
         'Hey ${s.profile!.name.split(' ').first},\nlet’s make a little move.',
         size: 31,
       ),
-      const SizedBox(height: 18),
-      Primary(
-        comeback
-            ? 'Take 5 minutes for you'
-            : 'Start my ${s.profile!.minutes}-min move',
-        icon: Icons.play_arrow_rounded,
-        onTap: s.busy
-            ? null
-            : () => _session(comeback ? 5 : s.profile!.minutes),
-      ),
-      const SizedBox(height: 18),
+      SizedBox(height: 18),
+      if (isToday)
+        Primary(
+          comeback
+              ? 'Take 5 minutes for you'
+              : 'Start my ${s.profile!.minutes}-min move',
+          icon: Icons.play_arrow_rounded,
+          onTap: s.busy
+              ? null
+              : () => _session(comeback ? 5 : s.profile!.minutes),
+        ),
+      if (!isToday)
+        body(
+          '${dayKey(day)} · ${logs.length} recorded moves. Return to today to start a session.',
+        ),
+      SizedBox(height: 18),
       Panel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -511,53 +527,55 @@ class _HomeState extends State<Home> {
                 Expanded(
                   child: Text(
                     'Your rhythm this week',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
+                    style: TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
                 pill('${s.credit} / $goal DAYS'),
               ],
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: List.generate(7, (i) {
                 final start = monday(s.now);
                 final d = DateTime(start.year, start.month, start.day + i);
                 final done = s.stats.dates.contains(dayKey(d));
-                return Column(
-                  children: [
-                    Text(
-                      ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i],
-                      style: const TextStyle(color: muted, fontSize: 10),
-                    ),
-                    const SizedBox(height: 12),
-                    Container(
-                      width: 31,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: done
-                            ? lime
-                            : Colors.white.withValues(alpha: .04),
-                        borderRadius: BorderRadius.circular(11),
-                        border: Border.all(
-                          color: dayKey(d) == dayKey(s.now)
-                              ? lime.withValues(alpha: .6)
-                              : Colors.white10,
+                return InkWell(
+                  key: ValueKey('day-${dayKey(d)}'),
+                  onTap: () => setState(() => reviewedDay = d),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Column(
+                    children: [
+                      Text(
+                        ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i],
+                        style: TextStyle(color: muted, fontSize: 10),
+                      ),
+                      SizedBox(height: 12),
+                      Container(
+                        width: 31,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: done
+                              ? accent(context)
+                              : Colors.white.withValues(alpha: .04),
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(
+                            color: dayKey(d) == dayKey(day)
+                                ? accent(context).withValues(alpha: .6)
+                                : Colors.white10,
+                          ),
+                        ),
+                        child: Center(
+                          child: done
+                              ? Icon(Icons.check, size: 16, color: ink)
+                              : Text(
+                                  '${d.day}',
+                                  style: TextStyle(color: muted, fontSize: 11),
+                                ),
                         ),
                       ),
-                      child: Center(
-                        child: done
-                            ? const Icon(Icons.check, size: 16, color: ink)
-                            : Text(
-                                '${d.day}',
-                                style: const TextStyle(
-                                  color: muted,
-                                  fontSize: 11,
-                                ),
-                              ),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 );
               }),
             ),
@@ -574,8 +592,8 @@ class _HomeState extends State<Home> {
           children: [
             Row(
               children: [
-                Icon(kindIcon(s.profile!.kind), color: lime),
-                const SizedBox(width: 10),
+                Icon(kindIcon(s.profile!.kind), color: accent(context)),
+                SizedBox(width: 10),
                 Expanded(
                   child: title(
                     '${s.profile!.kind} · ${s.profile!.minutes} min',
@@ -584,7 +602,7 @@ class _HomeState extends State<Home> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             body(
               comeback
                   ? 'Your progress is still here. Start gently and take breaks.'
@@ -592,7 +610,7 @@ class _HomeState extends State<Home> {
             ),
             TextButton(
               onPressed: s.busy ? null : _manual,
-              child: const Text('Already moved? Log it here'),
+              child: Text('Already moved? Log it here'),
             ),
           ],
         ),
@@ -604,8 +622,8 @@ class _HomeState extends State<Home> {
         child: Panel(
           child: Row(
             children: [
-              const Icon(Icons.people_alt_rounded, color: lime, size: 28),
-              const SizedBox(width: 14),
+              Icon(Icons.people_alt_rounded, color: accent(context), size: 28),
+              SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -614,9 +632,9 @@ class _HomeState extends State<Home> {
                       s.crew.isNotEmpty
                           ? s.crew['name'].toString()
                           : 'Small moves. Shared wins.',
-                      style: const TextStyle(fontWeight: FontWeight.w800),
+                      style: TextStyle(fontWeight: FontWeight.w800),
                     ),
-                    const SizedBox(height: 5),
+                    SizedBox(height: 5),
                     body(
                       s.online
                           ? 'Bring your friends into the journey.'
@@ -625,12 +643,12 @@ class _HomeState extends State<Home> {
                   ],
                 ),
               ),
-              const Icon(Icons.arrow_forward_rounded, color: muted, size: 18),
+              Icon(Icons.arrow_forward_rounded, color: muted, size: 18),
             ],
           ),
         ),
       ),
-      const SizedBox(height: 22),
+      SizedBox(height: 22),
       Center(child: body('Rest counts as looking after yourself.')),
     ];
   }
@@ -642,21 +660,21 @@ class _HomeState extends State<Home> {
       return [
         CompanionEntry(store: s),
         eyebrow('SAME JOURNEY. DIFFERENT PACES.'),
-        const SizedBox(height: 12),
+        SizedBox(height: 12),
         title('Start with you.\nMake room for friends.', size: 34),
-        const SizedBox(height: 22),
+        SizedBox(height: 22),
         Panel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.people_alt_outlined, color: lime, size: 40),
-              const SizedBox(height: 16),
+              Icon(Icons.people_alt_outlined, color: accent(context), size: 40),
+              SizedBox(height: 16),
               title('Your crew is still ahead.', size: 25),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               body(
                 'You can start moving on your own today. Shared crews are available when this app is connected. Your personal progress stays on this device.',
               ),
-              const SizedBox(height: 18),
+              SizedBox(height: 18),
               Primary(
                 'Take a little time for me',
                 onTap: () => _session(s.profile!.minutes),
@@ -670,31 +688,31 @@ class _HomeState extends State<Home> {
       return [
         CompanionEntry(store: s),
         eyebrow('SAME JOURNEY. DIFFERENT PACES.'),
-        const SizedBox(height: 10),
+        SizedBox(height: 10),
         title('Your people.\nYour little push.', size: 36),
-        const SizedBox(height: 20),
+        SizedBox(height: 20),
         Panel(
           glow: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.people_alt_rounded, color: lime, size: 46),
-              const SizedBox(height: 18),
+              Icon(Icons.people_alt_rounded, color: accent(context), size: 46),
+              SizedBox(height: 18),
               title('Start a crew', size: 26),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               body(
                 'Up to 8 friends, each with their own goal. Every completed movement day brings your crew closer.',
               ),
-              const SizedBox(height: 22),
+              SizedBox(height: 22),
               Primary(
                 'Create my crew',
                 onTap: s.busy ? null : () => _crewDialog(),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Center(
                 child: TextButton(
                   onPressed: s.busy ? null : () => _crewDialog(join: true),
-                  child: const Text('I have an invite code'),
+                  child: Text('I have an invite code'),
                 ),
               ),
             ],
@@ -720,28 +738,28 @@ class _HomeState extends State<Home> {
     return [
       CompanionEntry(store: s),
       eyebrow('SAME JOURNEY. DIFFERENT PACES.'),
-      const SizedBox(height: 10),
+      SizedBox(height: 10),
       title(sample ? 'The little\nmove club.' : c['name'].toString(), size: 37),
-      const SizedBox(height: 12),
+      SizedBox(height: 12),
       body(
         sample
             ? 'Sample crew · Ari and Sam are fictional. Their activity is simulated; your own progress is real and local.'
             : 'Everyone has their own goal. Every movement day helps. Crew week uses ${c['zone']}.',
       ),
-      const SizedBox(height: 22),
+      SizedBox(height: 22),
       Panel(
         glow: true,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             pill('THIS WEEK’S SHARED JOURNEY'),
-            const SizedBox(height: 18),
+            SizedBox(height: 18),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
                   '$count',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 55,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -2,
@@ -749,13 +767,13 @@ class _HomeState extends State<Home> {
                 ),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.only(bottom: 12, left: 8),
+                    padding: EdgeInsets.only(bottom: 12, left: 8),
                     child: body('/ $target movement days'),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            SizedBox(height: 10),
             ClipRRect(
               borderRadius: BorderRadius.circular(10),
               child: LinearProgressIndicator(
@@ -763,16 +781,16 @@ class _HomeState extends State<Home> {
                     ? 0
                     : (count / target).clamp(0, 1).toDouble(),
                 minHeight: 9,
-                color: lime,
+                color: accent(context),
                 backgroundColor: Colors.white12,
               ),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             body(
               'One credit per person, per day. Each contribution is capped at their weekly goal.',
             ),
             if (!sample) ...[
-              const SizedBox(height: 15),
+              SizedBox(height: 15),
               Primary(
                 'Copy crew invite',
                 icon: Icons.link,
@@ -800,10 +818,10 @@ class _HomeState extends State<Home> {
                   }
                 },
               ),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               SelectableText(
                 'Invite code · ${c['invite_code']}',
-                style: const TextStyle(color: muted, fontSize: 12),
+                style: TextStyle(color: muted, fontSize: 12),
               ),
             ],
           ],
@@ -812,22 +830,22 @@ class _HomeState extends State<Home> {
       section('Everyone’s showing up', '${members.length} PEOPLE'),
       ...members.map(
         (m) => Padding(
-          padding: const EdgeInsets.only(bottom: 10),
+          padding: EdgeInsets.only(bottom: 10),
           child: Panel(
             child: Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: lime.withValues(alpha: .12),
+                  backgroundColor: accent(context).withValues(alpha: .12),
                   child: Text(
                     m['name'].toString().characters.first.toUpperCase(),
-                    style: const TextStyle(color: lime),
+                    style: TextStyle(color: accent(context)),
                   ),
                 ),
-                const SizedBox(width: 13),
+                SizedBox(width: 13),
                 Expanded(
                   child: Text(
                     m['name'].toString(),
-                    style: const TextStyle(fontWeight: FontWeight.w800),
+                    style: TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
                 pill('${m['credit']} / ${m['goal']}'),
@@ -837,7 +855,7 @@ class _HomeState extends State<Home> {
         ),
       ),
       if (sample) ...[
-        const SizedBox(height: 12),
+        SizedBox(height: 12),
         body(
           'Shared crews are unavailable in this offline preview. Your personal progress stays on this device.',
         ),
@@ -849,19 +867,19 @@ class _HomeState extends State<Home> {
           ),
         ...(c['feed'] as List).map(
           (f) => Padding(
-            padding: const EdgeInsets.only(bottom: 10),
+            padding: EdgeInsets.only(bottom: 10),
             child: Panel(
               child: Row(
                 children: [
-                  Icon(kindIcon(f['kind'].toString()), color: lime),
-                  const SizedBox(width: 12),
+                  Icon(kindIcon(f['kind'].toString()), color: accent(context)),
+                  SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           '${f['name']} · ${f['kind']}',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
+                          style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                         body('${f['minutes']} min · ${f['local_date']}'),
                       ],
@@ -879,10 +897,10 @@ class _HomeState extends State<Home> {
                       f['cheered'] == true
                           ? Icons.favorite
                           : Icons.favorite_border,
-                      color: f['cheered'] == true ? lime : muted,
+                      color: f['cheered'] == true ? accent(context) : muted,
                     ),
                   ),
-                  Text('${f['cheers']}', style: const TextStyle(color: muted)),
+                  Text('${f['cheers']}', style: TextStyle(color: muted)),
                 ],
               ),
             ),
@@ -890,7 +908,7 @@ class _HomeState extends State<Home> {
         ),
         TextButton(
           onPressed: s.busy ? null : () => attempt(context, () => s.leave()),
-          child: const Text('Leave this crew', style: TextStyle(color: muted)),
+          child: Text('Leave this crew', style: TextStyle(color: muted)),
         ),
       ],
     ];
@@ -900,50 +918,45 @@ class _HomeState extends State<Home> {
     final stats = s.stats;
     final sorted = [...s.activities]..sort((a, b) => b.date.compareTo(a.date));
     return [
-      eyebrow('PROOF YOU’RE MOVING FORWARD'),
-      const SizedBox(height: 10),
-      title('Look at you\nshowing up.', size: 37),
-      const SizedBox(height: 14),
+      title('Your progress', size: 32),
+      SizedBox(height: 14),
       body(
         'Every small effort stays with you. A missed day doesn’t erase the journey.',
       ),
-      const SizedBox(height: 22),
-      Row(
-        children: [
-          Expanded(
-            child: _stat(
-              '${stats.dates.length}',
-              'days you moved',
-              Icons.wb_sunny_outlined,
-            ),
+      SizedBox(height: 22),
+      Panel(
+        child: LayoutBuilder(
+          builder: (context, bounds) => Wrap(
+            spacing: 16,
+            runSpacing: 20,
+            children: [
+              for (final metric in [
+                ('${stats.dates.length}', 'Movement days'),
+                ('${stats.minutes}', 'Total minutes'),
+                ('${stats.currentStreak}', 'Current streak'),
+                ('${stats.bestStreak}', 'Best streak'),
+              ])
+                SizedBox(
+                  width: (bounds.maxWidth - 16) / 2,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        metric.$1,
+                        style: TextStyle(
+                          fontSize: 32,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      body(metric.$2),
+                    ],
+                  ),
+                ),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _stat('${stats.minutes}', 'minutes for you', Icons.schedule),
-          ),
-        ],
+        ),
       ),
-      const SizedBox(height: 12),
-      Row(
-        children: [
-          Expanded(
-            child: _stat(
-              '${stats.currentStreak}',
-              'current day streak',
-              Icons.local_fire_department_outlined,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _stat(
-              '${stats.bestStreak}',
-              'best day streak',
-              Icons.auto_awesome,
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 24),
+      SizedBox(height: 24),
       WeekRecap(stats: stats, profile: s.profile!),
       section(
         'Milestones, not pressure',
@@ -955,32 +968,32 @@ class _HomeState extends State<Home> {
         Panel(
           child: Column(
             children: [
-              const Icon(Icons.spa_outlined, color: lime, size: 38),
-              const SizedBox(height: 14),
+              Icon(Icons.spa_outlined, color: accent(context), size: 38),
+              SizedBox(height: 14),
               title('Your first win is ahead.', size: 22),
-              const SizedBox(height: 10),
+              SizedBox(height: 10),
               body('A five-minute walk is a perfectly good beginning.'),
             ],
           ),
         ),
       ...sorted.map(
         (a) => Padding(
-          padding: const EdgeInsets.only(bottom: 12),
+          padding: EdgeInsets.only(bottom: 12),
           child: Panel(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Icon(kindIcon(a.kind), color: lime),
-                    const SizedBox(width: 12),
+                    Icon(kindIcon(a.kind), color: accent(context)),
+                    SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             '${a.kind} · ${a.minutes} min',
-                            style: const TextStyle(fontWeight: FontWeight.w800),
+                            style: TextStyle(fontWeight: FontWeight.w800),
                           ),
                           body(
                             '${a.date} · ${a.source == 'timer' ? 'in-app timer' : 'self-reported'}',
@@ -998,11 +1011,11 @@ class _HomeState extends State<Home> {
                         }
                       },
                       itemBuilder: (_) => [
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'edit',
                           child: Text('Edit reflection'),
                         ),
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'delete',
                           child: Text('Delete activity'),
                         ),
@@ -1011,23 +1024,23 @@ class _HomeState extends State<Home> {
                   ],
                 ),
                 if (a.reflection.isNotEmpty) ...[
-                  const SizedBox(height: 14),
+                  SizedBox(height: 14),
                   Text(
                     a.reflection,
                     maxLines: 4,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: muted, height: 1.5),
+                    style: TextStyle(color: muted, height: 1.5),
                   ),
                   TextButton(
                     onPressed: () => _reflection(a),
-                    child: const Text('Read / edit reflection'),
+                    child: Text('Read / edit reflection'),
                   ),
                 ] else
                   TextButton(
                     onPressed: () => _reflection(a),
-                    child: const Text(
+                    child: Text(
                       '+ Add a reflection',
-                      style: TextStyle(color: lime, fontSize: 12),
+                      style: TextStyle(color: accent(context), fontSize: 12),
                     ),
                   ),
               ],
@@ -1037,22 +1050,6 @@ class _HomeState extends State<Home> {
       ),
     ];
   }
-
-  Widget _stat(String value, String label, IconData icon) => Panel(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, color: lime, size: 20),
-        const SizedBox(height: 14),
-        Text(
-          value,
-          style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 5),
-        Text(label, style: const TextStyle(color: muted, fontSize: 10)),
-      ],
-    ),
-  );
 
   Future<void> _session(int minutes) async {
     final result = await Navigator.of(context).push<bool>(
@@ -1095,11 +1092,11 @@ class _HomeState extends State<Home> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     title('You moved. That counts.', size: 26),
-                    const SizedBox(height: 12),
+                    SizedBox(height: 12),
                     body(
                       'Today or a day you forgot to log. This is self-reported, not synced from a wearable.',
                     ),
-                    const SizedBox(height: 18),
+                    SizedBox(height: 18),
                     Wrap(
                       spacing: 8,
                       children: {...kinds, s.profile!.kind}
@@ -1112,9 +1109,9 @@ class _HomeState extends State<Home> {
                           )
                           .toList(),
                     ),
-                    const SizedBox(height: 14),
+                    SizedBox(height: 14),
                     OutlinedButton.icon(
-                      icon: const Icon(Icons.calendar_today_outlined, size: 17),
+                      icon: Icon(Icons.calendar_today_outlined, size: 17),
                       label: Text('Activity date · ${dayKey(date)}'),
                       onPressed: s.busy
                           ? null
@@ -1127,9 +1124,7 @@ class _HomeState extends State<Home> {
                               final picked = await showDatePicker(
                                 context: sheet,
                                 initialDate: date,
-                                firstDate: today.subtract(
-                                  const Duration(days: 365),
-                                ),
+                                firstDate: today.subtract(Duration(days: 365)),
                                 lastDate: today,
                                 helpText: 'WHEN DID YOU MOVE?',
                               );
@@ -1138,11 +1133,11 @@ class _HomeState extends State<Home> {
                               }
                             },
                     ),
-                    const SizedBox(height: 14),
+                    SizedBox(height: 14),
                     TextFormField(
                       controller: minutes,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Minutes'),
+                      decoration: InputDecoration(labelText: 'Minutes'),
                       validator: (v) {
                         final n = int.tryParse(v ?? '');
                         return n == null || n < 1 || n > 2147483647
@@ -1150,7 +1145,7 @@ class _HomeState extends State<Home> {
                             : null;
                       },
                     ),
-                    const SizedBox(height: 20),
+                    SizedBox(height: 20),
                     Primary(
                       'Save my move',
                       onTap: () async {
@@ -1210,21 +1205,21 @@ class _HomeState extends State<Home> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 title('How did that feel?', size: 27),
-                const SizedBox(height: 10),
+                SizedBox(height: 10),
                 body('Private to you. A sentence or a whole page—your call.'),
-                const SizedBox(height: 18),
+                SizedBox(height: 18),
                 TextField(
                   controller: text,
                   minLines: 4,
                   maxLines: 8,
                   maxLength: 10000,
                   keyboardType: TextInputType.multiline,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText:
                         'A little lighter? More energized? Just glad you went?',
                   ),
                 ),
-                const SizedBox(height: 16),
+                SizedBox(height: 16),
                 Primary(
                   'Save reflection',
                   onTap: () => attempt(sheet, () async {
@@ -1246,18 +1241,18 @@ class _HomeState extends State<Home> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Remove this activity?'),
-        content: const Text(
+        title: Text('Remove this activity?'),
+        content: Text(
           'Your totals and crew contribution will update. This cannot be undone.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Keep it'),
+            child: Text('Keep it'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Remove'),
+            child: Text('Remove'),
           ),
         ],
       ),
@@ -1286,7 +1281,7 @@ class _HomeState extends State<Home> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(c),
-              child: const Text('Cancel'),
+              child: Text('Cancel'),
             ),
             TextButton(
               onPressed: () {
@@ -1313,18 +1308,18 @@ class _HomeState extends State<Home> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Start a new guest?'),
-        content: const Text(
+        title: Text('Start a new guest?'),
+        content: Text(
           'This clears the cached profile and history on this device. It does not delete data on an unavailable server. There is currently no account recovery.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Keep cached history'),
+            child: Text('Keep cached history'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Start fresh'),
+            child: Text('Start fresh'),
           ),
         ],
       ),
@@ -1342,33 +1337,58 @@ class _HomeState extends State<Home> {
       isScrollControlled: true,
       builder: (c) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.all(24),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 title('Your space.', size: 30),
-                const SizedBox(height: 14),
+                SizedBox(height: 14),
                 body(
                   'Mode: ${s.online ? 'connected backend' : 'local demo'}\nWeekly goal: ${profile.goal} movement days\nTime zone: ${profile.zone}\nReflections stay private. Crew members see your name, activities and shared progress.',
                 ),
-                const SizedBox(height: 14),
+                SizedBox(height: 14),
                 body(
                   s.online
                       ? 'Access uses a guest token saved in this browser. Clearing browser storage loses access. Don’t use a shared browser for private reflections.'
                       : 'Local mode stores progress in this browser only. Clearing browser storage removes it. Shared crews need a connection.',
                 ),
-                const SizedBox(height: 14),
+                SizedBox(height: 14),
                 body(
                   'Guided activities are general suggestions, not personalized clinical or professional coaching. Take breaks and skip any movement that hurts.',
                 ),
-                const SizedBox(height: 20),
+                SizedBox(height: 20),
+                title('Make it yours', size: 22),
+                SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: themeAccents.entries
+                      .map(
+                        (entry) => ChoiceChip(
+                          label: Text(
+                            entry.key == 'lime'
+                                ? 'Original'
+                                : sentenceLabel(entry.key),
+                          ),
+                          avatar: Icon(
+                            Icons.circle,
+                            color: entry.value,
+                            size: 16,
+                          ),
+                          selected: s.themeKey == entry.key,
+                          onSelected: (_) => s.setTheme(entry.key),
+                        ),
+                      )
+                      .toList(),
+                ),
+                SizedBox(height: 20),
                 body(
                   'Guest space: ${s.guestSpace}. Two spaces let you try a crew without passwords. Both are accessible to anyone using this browser.',
                 ),
                 TextButton.icon(
-                  icon: const Icon(Icons.switch_account_outlined),
+                  icon: Icon(Icons.switch_account_outlined),
                   label: Text(
                     s.guestSpace == 'first'
                         ? 'Use second guest space'
@@ -1396,7 +1416,7 @@ class _HomeState extends State<Home> {
                           );
                         },
                 ),
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 OutlinedButton(
                   onPressed: s.busy
                       ? null
@@ -1404,7 +1424,7 @@ class _HomeState extends State<Home> {
                           final yes = await showDialog<bool>(
                             context: c,
                             builder: (d) => AlertDialog(
-                              title: const Text('Delete your data?'),
+                              title: Text('Delete your data?'),
                               content: Text(
                                 s.online
                                     ? 'This removes your server profile, activities, reflections and membership. It cannot be undone.'
@@ -1413,11 +1433,11 @@ class _HomeState extends State<Home> {
                               actions: [
                                 TextButton(
                                   onPressed: () => Navigator.pop(d, false),
-                                  child: const Text('Keep my data'),
+                                  child: Text('Keep my data'),
                                 ),
                                 TextButton(
                                   onPressed: () => Navigator.pop(d, true),
-                                  child: const Text('Delete'),
+                                  child: Text('Delete'),
                                 ),
                               ],
                             ),
@@ -1429,7 +1449,7 @@ class _HomeState extends State<Home> {
                             });
                           }
                         },
-                  child: const Text('Delete my data and start fresh'),
+                  child: Text('Delete my data and start fresh'),
                 ),
               ],
             ),
@@ -1457,7 +1477,7 @@ class _SessionScreenState extends State<SessionScreen> {
   void initState() {
     super.initState();
     clock.start();
-    tick = Timer.periodic(const Duration(seconds: 1), (_) {
+    tick = Timer.periodic(Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });
   }
@@ -1506,7 +1526,7 @@ class _SessionScreenState extends State<SessionScreen> {
       bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 12, 22, 8),
+          padding: EdgeInsets.fromLTRB(22, 12, 22, 8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1541,7 +1561,7 @@ class _SessionScreenState extends State<SessionScreen> {
                         }
                       },
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Center(
                 child: TextButton(
                   onPressed: saving
@@ -1566,7 +1586,7 @@ class _SessionScreenState extends State<SessionScreen> {
           width: 440,
           child: SafeArea(
             child: ListView(
-              padding: const EdgeInsets.all(28),
+              padding: EdgeInsets.all(28),
               children: [
                 Row(
                   children: [
@@ -1579,18 +1599,18 @@ class _SessionScreenState extends State<SessionScreen> {
                               final yes = await showDialog<bool>(
                                 context: context,
                                 builder: (c) => AlertDialog(
-                                  title: const Text('Leave this session?'),
-                                  content: const Text(
+                                  title: Text('Leave this session?'),
+                                  content: Text(
                                     'This session will not be saved.',
                                   ),
                                   actions: [
                                     TextButton(
                                       onPressed: () => Navigator.pop(c, false),
-                                      child: const Text('Stay'),
+                                      child: Text('Stay'),
                                     ),
                                     TextButton(
                                       onPressed: () => Navigator.pop(c, true),
-                                      child: const Text('Leave'),
+                                      child: Text('Leave'),
                                     ),
                                   ],
                                 ),
@@ -1601,33 +1621,37 @@ class _SessionScreenState extends State<SessionScreen> {
                                 clock.start();
                               }
                             },
-                      icon: const Icon(Icons.close),
+                      icon: Icon(Icons.close),
                     ),
-                    const Spacer(),
+                    Spacer(),
                     pill('$kind · ${widget.minutes} MIN'),
                   ],
                 ),
-                const SizedBox(height: 20),
+                SizedBox(height: 20),
                 eyebrow('THIS TIME IS YOURS'),
-                const SizedBox(height: 14),
+                SizedBox(height: 14),
                 title('A little movement.\nA little more you.', size: 30),
-                const SizedBox(height: 22),
+                SizedBox(height: 22),
                 Center(
                   child: SizedBox(
                     width: 220,
                     height: 220,
                     child: CustomPaint(
-                      painter: OrbitPainter(ratio),
+                      painter: OrbitPainter(ratio, color: accent(context)),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(kindIcon(kind), color: lime, size: 35),
-                          const SizedBox(height: 15),
+                          Icon(
+                            kindIcon(kind),
+                            color: accent(context),
+                            size: 35,
+                          ),
+                          SizedBox(height: 15),
                           FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(
                               '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 52,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: -2,
@@ -1640,7 +1664,7 @@ class _SessionScreenState extends State<SessionScreen> {
                             clock.isRunning
                                 ? 'ONE LITTLE MOMENT AT A TIME'
                                 : 'TAKE YOUR TIME',
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: muted,
                               fontSize: 9,
                               letterSpacing: 1.2,
@@ -1651,15 +1675,15 @@ class _SessionScreenState extends State<SessionScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 22),
+                SizedBox(height: 22),
                 Panel(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       pill('NO EQUIPMENT'),
-                      const SizedBox(height: 14),
+                      SizedBox(height: 14),
                       title(stage, size: 23),
-                      const SizedBox(height: 12),
+                      SizedBox(height: 12),
                       body(
                         instructions[ratio < .2
                             ? 0
@@ -1670,7 +1694,7 @@ class _SessionScreenState extends State<SessionScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 22),
+                SizedBox(height: 22),
                 body(
                   'Only elapsed whole minutes are saved. Stop if anything hurts; you don’t need to finish the timer.',
                 ),
@@ -1685,13 +1709,14 @@ class _SessionScreenState extends State<SessionScreen> {
 
 class OrbitPainter extends CustomPainter {
   final double progress;
-  OrbitPainter(this.progress);
+  final Color color;
+  OrbitPainter(this.progress, {this.color = lime});
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero),
         radius = math.min(size.width, size.height) / 2 - 9;
     final bg = Paint()
-      ..color = lime.withValues(alpha: .08)
+      ..color = color.withValues(alpha: .08)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 9;
     canvas.drawCircle(center, radius, bg);
@@ -1699,12 +1724,12 @@ class OrbitPainter extends CustomPainter {
       center,
       radius - 15,
       Paint()
-        ..color = lime.withValues(alpha: .08)
+        ..color = color.withValues(alpha: .08)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1,
     );
     final track = Paint()
-      ..color = lime
+      ..color = color
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 8;
@@ -1727,5 +1752,5 @@ class OrbitPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(OrbitPainter oldDelegate) =>
-      oldDelegate.progress != progress;
+      oldDelegate.progress != progress || oldDelegate.color != color;
 }

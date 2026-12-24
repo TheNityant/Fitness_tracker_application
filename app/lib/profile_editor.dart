@@ -61,26 +61,26 @@ class _ProfileEditorState extends State<ProfileEditor> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             eyebrow('MAKE ROOM FOR REAL LIFE'),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             title('Your rhythm can change.', size: 29),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             body(
               'Adjust the plan, keep the progress. Your history and earned milestones stay with you.',
             ),
-            const SizedBox(height: 22),
+            SizedBox(height: 22),
             TextFormField(
               controller: name,
               maxLength: 40,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Your name',
                 counterText: '',
               ),
               validator: (value) =>
                   value == null || value.trim().isEmpty ? 'Add a name.' : null,
             ),
-            const SizedBox(height: 20),
+            SizedBox(height: 20),
             eyebrow('YOUR GO-TO MOVE'),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             Wrap(
               spacing: 8,
               children:
@@ -106,9 +106,9 @@ class _ProfileEditorState extends State<ProfileEditor> {
                       ),
                     ),
             ),
-            const SizedBox(height: 18),
+            SizedBox(height: 18),
             eyebrow('TIME FOR YOURSELF'),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             Wrap(
               spacing: 8,
               children:
@@ -135,7 +135,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
                       ),
                     ),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             Row(
               children: [
                 Expanded(child: body('Movement days per week')),
@@ -144,52 +144,46 @@ class _ProfileEditorState extends State<ProfileEditor> {
                   onPressed: saving || goal <= 1
                       ? null
                       : () => setState(() => goal--),
-                  icon: const Icon(Icons.remove_circle_outline),
+                  icon: Icon(Icons.remove_circle_outline),
                 ),
                 Text(
                   '$goal',
-                  key: const ValueKey('profile-goal'),
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  key: ValueKey('profile-goal'),
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                 ),
                 IconButton(
                   tooltip: 'More movement days',
                   onPressed: saving || goal >= 7
                       ? null
                       : () => setState(() => goal++),
-                  icon: const Icon(Icons.add_circle_outline),
+                  icon: Icon(Icons.add_circle_outline),
                 ),
               ],
             ),
             body(
               'Rest days belong in your week. Changing this goal updates the shared crew target too.',
             ),
-            const SizedBox(height: 18),
+            SizedBox(height: 18),
             DropdownButtonFormField<String>(
               initialValue: zone,
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Time zone'),
+              decoration: InputDecoration(labelText: 'Time zone'),
               items: {
                 ...supportedZones,
                 zone,
               }.map((z) => DropdownMenuItem(value: z, child: Text(z))).toList(),
               onChanged: saving ? null : (z) => setState(() => zone = z!),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             body(
               'Changing your time zone affects new logs. Existing dates keep their recorded calendar day.',
             ),
             if (error != null)
               Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(
-                  error!,
-                  style: const TextStyle(color: Color(0xFFFFC59A)),
-                ),
+                padding: EdgeInsets.only(top: 12),
+                child: Text(error!, style: TextStyle(color: Color(0xFFFFC59A))),
               ),
-            const SizedBox(height: 20),
+            SizedBox(height: 20),
             Primary(
               saving ? 'Saving your rhythm…' : 'Save my preferences',
               onTap: saving

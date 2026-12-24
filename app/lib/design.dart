@@ -19,16 +19,10 @@ class Panel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     width: double.infinity,
-    padding: const EdgeInsets.all(22),
+    padding: EdgeInsets.all(22),
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(22),
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: glow
-            ? [const Color(0xFF263D18), const Color(0xFF101B10)]
-            : [const Color(0xFF151F16), const Color(0xFF0E1410)],
-      ),
+      color: glow ? Color(0xFF151F16) : card,
       border: Border.all(color: Colors.white.withValues(alpha: .09)),
     ),
     child: child,
@@ -48,12 +42,13 @@ class Primary extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     width: double.infinity,
-    height: 54,
     child: FilledButton(
       onPressed: onTap,
       style: FilledButton.styleFrom(
-        backgroundColor: lime,
-        foregroundColor: const Color(0xFF101800),
+        minimumSize: Size(double.infinity, 54),
+        padding: EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        backgroundColor: accent(context),
+        foregroundColor: Color(0xFF101800),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       child: Row(
@@ -62,10 +57,10 @@ class Primary extends StatelessWidget {
           Flexible(
             child: Text(
               text,
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
             ),
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: 12),
           Icon(icon, size: 20),
         ],
       ),
@@ -73,14 +68,12 @@ class Primary extends StatelessWidget {
   );
 }
 
+String sentenceLabel(String value) => value.isEmpty
+    ? value
+    : value[0].toUpperCase() + value.substring(1).toLowerCase();
 Widget eyebrow(String text) => Text(
-  text.toUpperCase(),
-  style: const TextStyle(
-    color: muted,
-    fontSize: 10,
-    fontWeight: FontWeight.w800,
-    letterSpacing: 2,
-  ),
+  sentenceLabel(text),
+  style: TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w600),
 );
 Widget title(String text, {double size = 28}) => Text(
   text,
@@ -92,34 +85,43 @@ Widget title(String text, {double size = 28}) => Text(
   ),
 );
 Widget body(String text) =>
-    Text(text, style: const TextStyle(color: muted, height: 1.6, fontSize: 13));
+    Text(text, style: TextStyle(color: muted, height: 1.6, fontSize: 13));
 Widget section(String name, String detail) => Padding(
-  padding: const EdgeInsets.only(top: 28, bottom: 14),
+  padding: EdgeInsets.only(top: 28, bottom: 14),
   child: Row(
     mainAxisAlignment: MainAxisAlignment.spaceBetween,
     children: [
       Expanded(
         child: Text(
           name,
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
         ),
       ),
-      const SizedBox(width: 12),
-      Text(detail, style: const TextStyle(color: muted, fontSize: 11)),
+      SizedBox(width: 12),
+      Text(detail, style: TextStyle(color: muted, fontSize: 11)),
     ],
   ),
 );
-Widget pill(String text, {Color color = lime}) => Container(
-  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-  decoration: BoxDecoration(
-    color: color.withValues(alpha: .1),
-    borderRadius: BorderRadius.circular(30),
-    border: Border.all(color: color.withValues(alpha: .2)),
-  ),
-  child: Text(
-    text,
-    style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700),
-  ),
+Widget pill(String text, {Color? color}) => Builder(
+  builder: (context) {
+    final resolved = color ?? accent(context);
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: resolved.withValues(alpha: .1),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: resolved.withValues(alpha: .2)),
+      ),
+      child: Text(
+        sentenceLabel(text),
+        style: TextStyle(
+          color: resolved,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  },
 );
 void message(BuildContext context, String text) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
@@ -151,7 +153,7 @@ class PhoneFrame extends StatelessWidget {
       );
       return Container(
         alignment: Alignment.center,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: RadialGradient(
             center: Alignment.topCenter,
             radius: 1.4,
@@ -160,7 +162,7 @@ class PhoneFrame extends StatelessWidget {
         ),
         padding: EdgeInsets.symmetric(vertical: margin),
         child: Container(
-          key: const ValueKey('phone-frame'),
+          key: ValueKey('phone-frame'),
           width: width,
           height: height,
           clipBehavior: Clip.antiAlias,
@@ -169,7 +171,7 @@ class PhoneFrame extends StatelessWidget {
             borderRadius: BorderRadius.circular(framed ? 30 : 0),
             border: framed ? Border.all(color: Colors.white12) : null,
             boxShadow: framed
-                ? [const BoxShadow(color: Colors.black54, blurRadius: 70)]
+                ? [BoxShadow(color: Colors.black54, blurRadius: 70)]
                 : null,
           ),
           child: MediaQuery(
@@ -204,14 +206,14 @@ class SelectionChip extends StatelessWidget {
     checkmarkColor: ink,
     avatar: icon == null
         ? null
-        : Icon(icon, size: 17, color: selected ? ink : lime),
-    selectedColor: lime,
+        : Icon(icon, size: 17, color: selected ? ink : accent(context)),
+    selectedColor: accent(context),
     backgroundColor: card,
     labelStyle: TextStyle(
       color: selected ? ink : white,
       fontWeight: FontWeight.w700,
     ),
-    side: BorderSide(color: selected ? lime : Colors.white24),
+    side: BorderSide(color: selected ? accent(context) : Colors.white24),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
   );
 }
@@ -301,7 +303,7 @@ class _CustomValueState extends State<_CustomValue> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text('Cancel'),
       ),
       TextButton(
         onPressed: () {
@@ -309,8 +311,17 @@ class _CustomValueState extends State<_CustomValue> {
             Navigator.pop(context, text.text.trim());
           }
         },
-        child: const Text('Use this'),
+        child: Text('Use this'),
       ),
     ],
   );
 }
+
+Color accent(BuildContext context) => Theme.of(context).colorScheme.primary;
+const themeAccents = {
+  'lime': lime,
+  'pink': Color(0xFFFFA8D2),
+  'blue': Color(0xFF8CC8FF),
+  'purple': Color(0xFFCAB1FF),
+  'mono': white,
+};

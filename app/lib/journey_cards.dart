@@ -16,22 +16,22 @@ class WeekRecap extends StatelessWidget {
         Row(
           children: [
             Expanded(child: eyebrow('YOUR WEEK IN LITTLE WINS')),
-            const Icon(Icons.north_east_rounded, color: lime, size: 19),
+            Icon(Icons.north_east_rounded, color: accent(context), size: 19),
           ],
         ),
-        const SizedBox(height: 18),
+        SizedBox(height: 18),
         Text(
           stats.weeklyDays == 0
               ? 'Your next little win\nis waiting.'
               : 'You made time\nfor yourself.',
-          style: const TextStyle(
-            fontSize: 29,
+          style: TextStyle(
+            fontSize: 23,
             height: 1.12,
             fontWeight: FontWeight.w800,
             letterSpacing: -1,
           ),
         ),
-        const SizedBox(height: 18),
+        SizedBox(height: 18),
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -40,11 +40,11 @@ class WeekRecap extends StatelessWidget {
             pill('${stats.weeklyMinutes} MINUTES'),
           ],
         ),
-        const SizedBox(height: 18),
+        SizedBox(height: 18),
         body(
           'A small story worth sharing. Only your weekly totals go into the recap—never your reflections.',
         ),
-        const SizedBox(height: 16),
+        SizedBox(height: 16),
         Primary(
           'Copy my weekly recap',
           icon: Icons.ios_share_rounded,
@@ -78,62 +78,43 @@ class MilestoneGrid extends StatelessWidget {
   final ProgressStats stats;
   const MilestoneGrid({super.key, required this.stats});
   @override
-  Widget build(BuildContext context) => Column(
-    children: stats.milestones
-        .map(
-          (m) => Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Panel(
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: (m.earned ? lime : muted).withValues(alpha: .08),
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                    child: Icon(
-                      m.earned
-                          ? Icons.auto_awesome_rounded
-                          : Icons.lock_outline_rounded,
-                      color: m.earned ? lime : muted,
-                      size: 22,
-                    ),
+  Widget build(BuildContext context) => Panel(
+    child: Column(
+      children: [
+        for (final m in stats.milestones)
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              children: [
+                Icon(
+                  m.earned
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked,
+                  color: m.earned ? accent(context) : muted,
+                  size: 22,
+                ),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        m.title,
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      SizedBox(height: 4),
+                      body(m.description),
+                    ],
                   ),
-                  const SizedBox(width: 13),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          m.title,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 13,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        body(m.description),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Semantics(
-                    label: m.earned ? 'Earned' : 'Not earned yet',
-                    child: Icon(
-                      m.earned
-                          ? Icons.check_circle_rounded
-                          : Icons.circle_outlined,
-                      color: m.earned ? lime : Colors.white24,
-                      size: 17,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+                Semantics(
+                  label: m.earned ? 'Earned' : 'Not earned yet',
+                  child: SizedBox(width: 1, height: 1),
+                ),
+              ],
             ),
           ),
-        )
-        .toList(),
+      ],
+    ),
   );
 }

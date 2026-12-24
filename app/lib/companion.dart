@@ -8,20 +8,20 @@ class CompanionEntry extends StatelessWidget {
   const CompanionEntry({super.key, required this.store});
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 22),
+    padding: EdgeInsets.only(bottom: 22),
     child: Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.auto_awesome_outlined, color: lime),
-              const SizedBox(width: 10),
+              Icon(Icons.auto_awesome_outlined, color: accent(context)),
+              SizedBox(width: 10),
               Expanded(child: title('A little support', size: 22)),
               pill('AI'),
             ],
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
           body(
             'Talk about movement, sleep, food or rest. A clearly labelled AI companion, in your private space.',
           ),
@@ -32,7 +32,7 @@ class CompanionEntry extends StatelessWidget {
                 builder: (_) => CompanionScreen(store: store),
               ),
             ),
-            child: const Text('Meet your AI companion'),
+            child: Text('Meet your AI companion'),
           ),
         ],
       ),
@@ -90,20 +90,17 @@ class _CompanionScreenState extends State<CompanionScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Your AI companion'),
-      backgroundColor: ink,
-    ),
+    appBar: AppBar(title: Text('Your AI companion'), backgroundColor: ink),
     body: SafeArea(
       child: Column(
         children: [
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.all(20),
+              padding: EdgeInsets.all(20),
               children: [
                 if (MediaQuery.viewInsetsOf(context).bottom == 0)
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    padding: EdgeInsets.symmetric(horizontal: 20),
                     child: Column(
                       children: [
                         body(
@@ -116,8 +113,8 @@ class _CompanionScreenState extends State<CompanionScreen> {
                         if (widget.store.online)
                           SwitchListTile(
                             contentPadding: EdgeInsets.zero,
-                            title: const Text('Allow AI conversation'),
-                            subtitle: const Text(
+                            title: Text('Allow AI conversation'),
+                            subtitle: Text(
                               'Saved to this guest profile. Turn off to stop sharing new messages.',
                             ),
                             value: data['enabled'] == true,
@@ -130,9 +127,9 @@ class _CompanionScreenState extends State<CompanionScreen> {
                         if (error != null)
                           Text(
                             error!,
-                            style: const TextStyle(color: Color(0xFFFFC59A)),
+                            style: TextStyle(color: Color(0xFFFFC59A)),
                           ),
-                        if (busy) const LinearProgressIndicator(),
+                        if (busy) LinearProgressIndicator(),
                       ],
                     ),
                   ),
@@ -142,13 +139,13 @@ class _CompanionScreenState extends State<CompanionScreen> {
                     'What would help today: an easier start, a rest day, or a steadier sleep routine?',
                   ),
                 for (final turn in data['turns'] as List? ?? []) ...[
-                  Text('You', style: const TextStyle(color: muted)),
+                  Text('You', style: TextStyle(color: muted)),
                   SelectableText(turn['question'].toString()),
-                  const SizedBox(height: 12),
+                  SizedBox(height: 12),
                   eyebrow('AI COMPANION'),
-                  const SizedBox(height: 6),
+                  SizedBox(height: 6),
                   SelectableText(turn['answer'].toString()),
-                  const SizedBox(height: 24),
+                  SizedBox(height: 24),
                 ],
               ],
             ),
@@ -172,7 +169,7 @@ class _CompanionScreenState extends State<CompanionScreen> {
                           maxLength: 2000,
                           minLines: 1,
                           maxLines: 3,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             hintText: 'What’s on your mind?',
                           ),
                         ),
@@ -192,7 +189,7 @@ class _CompanionScreenState extends State<CompanionScreen> {
                                   });
                                 }
                               },
-                        icon: const Icon(Icons.send_rounded, color: lime),
+                        icon: Icon(Icons.send_rounded, color: accent(context)),
                       ),
                     ],
                   ),
@@ -203,25 +200,25 @@ class _CompanionScreenState extends State<CompanionScreen> {
                             final yes = await showDialog<bool>(
                               context: context,
                               builder: (c) => AlertDialog(
-                                title: const Text('Clear this conversation?'),
-                                content: const Text(
+                                title: Text('Clear this conversation?'),
+                                content: Text(
                                   'Saved messages are deleted and AI consent is turned off. Provider retention follows the provider’s policy.',
                                 ),
                                 actions: [
                                   TextButton(
                                     onPressed: () => Navigator.pop(c, false),
-                                    child: const Text('Keep'),
+                                    child: Text('Keep'),
                                   ),
                                   TextButton(
                                     onPressed: () => Navigator.pop(c, true),
-                                    child: const Text('Clear'),
+                                    child: Text('Clear'),
                                   ),
                                 ],
                               ),
                             );
                             if (yes == true) load('DELETE');
                           },
-                    child: const Text('Clear conversation & turn off AI'),
+                    child: Text('Clear conversation & turn off AI'),
                   ),
                 ],
               ),

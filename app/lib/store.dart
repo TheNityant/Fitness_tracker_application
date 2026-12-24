@@ -127,8 +127,8 @@ class AppStore extends ChangeNotifier {
         next.name.length > 40 ||
         next.goal < 1 ||
         next.goal > 7 ||
-        next.minutes < 2 ||
-        next.minutes > 60) {
+        next.minutes < 1 ||
+        next.minutes > 2147483647) {
       throw const ApiFailure('Check your name, movement days and time budget.');
     }
     tz.getLocation(next.zone);

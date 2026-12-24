@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="ProjectModuleManager">
+    <modules>
+      <module fileurl="file://$PROJECT_DIR$/../../SPRING_BOOT/REVISION/REVISION.iml" filepath="$PROJECT_DIR$/../../SPRING_BOOT/REVISION/REVISION.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/habit_tracker backend.iml" filepath="$PROJECT_DIR$/.idea/habit_tracker backend.iml" />
+    </modules>
+  </component>
+</project>

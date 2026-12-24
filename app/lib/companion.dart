@@ -68,10 +68,12 @@ class CompanionEntry extends StatelessWidget {
 class CompanionScreen extends StatefulWidget {
   final AppStore store;
   final String persona;
+  final VoiceSession? voice;
   const CompanionScreen({
     super.key,
     required this.store,
     this.persona = 'move',
+    this.voice,
   });
   @override
   State<CompanionScreen> createState() => _CompanionScreenState();
@@ -79,7 +81,8 @@ class CompanionScreen extends StatefulWidget {
 
 class _CompanionScreenState extends State<CompanionScreen> {
   final text = TextEditingController(), scroll = ScrollController();
-  final voice = VoiceSession();
+  late final VoiceSession voice = widget.voice ?? VoiceSession();
+  int voiceAttempt = 0;
   Map<String, dynamic> data = {};
   List<Map<String, dynamic>> pending = [];
   bool busy = false, voiceActive = false, savingVoice = false, away = false;
@@ -114,7 +117,7 @@ class _CompanionScreenState extends State<CompanionScreen> {
   @override
   void dispose() {
     disposing = true;
-    voice.stop();
+    stopVoice();
     text.dispose();
     scroll.dispose();
     super.dispose();
@@ -179,7 +182,7 @@ class _CompanionScreenState extends State<CompanionScreen> {
         follow();
       }
     } catch (e) {
-      voice.stop();
+      stopVoice();
       if (mounted) {
         setState(
           () => error =
@@ -204,7 +207,7 @@ class _CompanionScreenState extends State<CompanionScreen> {
           await persistPending();
           await drain();
         } catch (_) {
-          voice.stop();
+          stopVoice();
           if (mounted) {
             setState(
               () => error =
@@ -217,11 +220,24 @@ class _CompanionScreenState extends State<CompanionScreen> {
       case 'error':
         setState(() => error = event['text'].toString());
       case 'ended':
+        voiceAttempt++;
         setState(() => voiceActive = false);
     }
   }
 
+  void stopVoice() {
+    voiceAttempt++;
+    if (mounted && !disposing) {
+      setState(() => voiceActive = false);
+    } else {
+      voiceActive = false;
+    }
+    voice.stop();
+  }
+
   Future<void> startVoice({bool read = false}) async {
+    if (busy || voiceActive || savingVoice) return;
+    final attempt = ++voiceAttempt;
     if (pending.isNotEmpty) {
       setState(
         () => error =
@@ -252,37 +268,35 @@ class _CompanionScreenState extends State<CompanionScreen> {
       if (yes != true || !mounted) return;
     }
     try {
-      // Resume playback from this explicit user action before waiting for network.
-      await voice.prepare();
+      if (!mounted || attempt != voiceAttempt) return;
       setState(() {
         voiceActive = true;
         voiceStatus = read ? 'Preparing reading' : 'Connecting';
         error = null;
       });
+      // Resume playback from this explicit user action before waiting for network.
+      await voice.prepare();
+      if (!mounted || attempt != voiceAttempt) return;
       final result = await widget.store.api.request(
         'POST',
         '/companion/live-session?persona=${widget.persona}',
       );
-      if (!mounted) {
-        voice.stop();
-        return;
-      }
-      if (!voiceActive) {
-        voice.stop();
-        return;
-      }
+      if (!mounted || attempt != voiceAttempt || !voiceActive) return;
       final config = Map<String, dynamic>.from(result as Map);
       if (read) {
         final turns = data['turns'] as List? ?? [];
         if (turns.isEmpty) {
-          voice.stop();
+          stopVoice();
           return;
         }
         config['readText'] = (turns.last as Map)['answer'];
       }
-      await voice.start(config, voiceEvent);
+      await voice.start(config, (event) {
+        if (attempt == voiceAttempt) voiceEvent(event);
+      });
     } catch (_) {
-      voice.stop();
+      if (attempt != voiceAttempt) return;
+      stopVoice();
       if (mounted) {
         setState(
           () => error =
@@ -313,7 +327,7 @@ class _CompanionScreenState extends State<CompanionScreen> {
       ),
     );
     if (yes != true || !mounted) return;
-    voice.stop();
+    stopVoice();
     await load('DELETE');
     if (error == null) {
       pending.clear();
@@ -382,13 +396,17 @@ class _CompanionScreenState extends State<CompanionScreen> {
                     runSpacing: 8,
                     children: [
                       OutlinedButton.icon(
-                        onPressed: busy ? null : () => startVoice(),
+                        onPressed: busy || voiceActive || savingVoice
+                            ? null
+                            : () => startVoice(),
                         icon: const Icon(Icons.mic_none),
                         label: const Text('Start voice conversation'),
                       ),
                       if ((data['turns'] as List? ?? []).isNotEmpty)
                         OutlinedButton.icon(
-                          onPressed: busy ? null : () => startVoice(read: true),
+                          onPressed: busy || voiceActive || savingVoice
+                              ? null
+                              : () => startVoice(read: true),
                           icon: const Icon(Icons.volume_up_outlined),
                           label: const Text('Read last reply'),
                         ),
@@ -468,7 +486,7 @@ class _CompanionScreenState extends State<CompanionScreen> {
                 children: [
                   Expanded(child: Text(voiceStatus)),
                   FilledButton.tonalIcon(
-                    onPressed: voice.stop,
+                    onPressed: stopVoice,
                     icon: const Icon(Icons.stop_rounded),
                     label: const Text('End voice'),
                   ),

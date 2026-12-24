@@ -27,9 +27,9 @@ Observed problems: repeated oversized cards, tracked uppercase labels, progress 
 4. [x] Single-use invitation claims with permanent server membership and clear browser-storage limits.
 5. [x] Crew conversation with member-only access, bounded messages, refresh/error states and deletion/privacy rules.
 6. [x] Two opt-in AI personas, independent contexts and no automatic journal sharing.
-7. [ ] Gemini live audio integration with server credentials, bounded sessions, microphone consent, transcripts/context and failure states. Verify protocol with fixtures; live voice remains unverified until credentials and device checks.
-8. [ ] Cross-screen regression tests at narrow phones/desktop, enlarged text, keyboard and reduced motion; release compilation and PostgreSQL migration checks.
-9. [ ] Exact verification report and local backend instructions. No unconditional/perfect certification: report the checks and remaining limits.
+7. [x] Implement Gemini live audio integration with server credentials, bounded sessions, microphone consent, transcripts/context and failure states. Protocol/provider fixtures are checked in; live voice remains unverified until credentials and device checks.
+8. [x] Cross-screen regression tests at narrow phones/desktop, enlarged text, keyboard and reduced motion; release compilation and PostgreSQL migration checks.
+9. [x] Exact verification report and local backend instructions. No unconditional/perfect certification: report the checks and remaining limits.
 
 Visual review: widget geometry/behavior checks cover Flutter layout; physical browser/audio checks remain separate. Preview changes are reversible. Required mobile-only frame overrides the references' desktop-dashboard layouts. Existing consent/legal text stays verbatim. No static-copy HTML preview is substituted for the Flutter app.
 
@@ -40,3 +40,11 @@ UI stage d870e50: Actions run 51649089905 passed 25 Flutter tests, analysis, rel
 Local Flutter runtime tests were blocked by automatic approval review after a possible instance-metadata connection was flagged. That execution path was not retried; GitHub Actions is the runtime verification route. Local Dart analysis/formatting and dependency-free Node protocol checks run separately.
 
 Reference snapshots: Unslop 7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd; Hallmark 04977e15f3dfd6ee4b74c887dac3eb52665d6c92. The guides' CSS scaffolding/DOM checks are not represented as Flutter checks. No photos, marketing metrics or fictional user activity were added to the app; preview test data exists only in tests.
+
+## Final manual acceptance still open
+
+- Configure a real provider key/model and test speech quality, microphone permission denial, End during connecting, interruption, reconnect and read-aloud on actual browsers.
+- Review scrolling and all selected themes on the user's devices. Widget rasters and geometry checks do not prove browser performance.
+- Public hosting, final origin CORS/TLS, provider budgets and operational retention/backups are outside this preview implementation.
+
+Fresh-context finish review on the final captures found no visible overlap in the four supplied 390px views, but identified voice provisioning failure/cancel/replacement state defects. A centralized Dart stop/generation guard and dedicated fake-voice lifecycle tests address these; live-provider behavior is not inferred from those tests. A legacy migration fixture verifies that existing consent/history survives the persona upgrade and cascades on guest deletion.

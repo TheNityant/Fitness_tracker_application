@@ -783,8 +783,17 @@ class _HomeState extends State<Home> {
                 'Copy crew invite',
                 icon: Icons.link,
                 onTap: () async {
-                  await s.refresh();
+                  try {
+                    await s.refresh();
+                  } catch (e) {
+                    if (mounted) message(context, e.toString());
+                    return;
+                  }
                   if (!mounted) return;
+                  if (s.crew['invite_code'] is! String) {
+                    message(context, 'Join a crew before copying an invite.');
+                    return;
+                  }
                   final uri = Uri.base.replace(
                     queryParameters: {'crew': s.crew['invite_code'].toString()},
                   );
@@ -795,7 +804,7 @@ class _HomeState extends State<Home> {
                     if (mounted) {
                       message(
                         context,
-                        'Invite copied · code ${c['invite_code']}',
+                        'Invite copied · code ${s.crew['invite_code']}',
                       );
                     }
                   } catch (_) {

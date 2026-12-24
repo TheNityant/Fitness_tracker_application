@@ -1607,12 +1607,17 @@ class _SessionScreenState extends State<SessionScreen> {
                         children: [
                           Icon(kindIcon(kind), color: lime, size: 35),
                           const SizedBox(height: 15),
-                          Text(
-                            '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
-                            style: const TextStyle(
-                              fontSize: 52,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -2,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
+                              style: const TextStyle(
+                                fontSize: 52,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -2,
+                              ),
+                              maxLines: 1,
+                              softWrap: false,
                             ),
                           ),
                           Text(

@@ -185,6 +185,14 @@ class _WelcomeState extends State<Welcome> {
                     )
                     .toList(),
               ),
+              CustomRhythm(
+                kind: kind,
+                minutes: minutes,
+                onChanged: (k, n) => setState(() {
+                  kind = k;
+                  minutes = n;
+                }),
+              ),
               const SizedBox(height: 18),
               Row(
                 children: [
@@ -252,7 +260,7 @@ class _WelcomeState extends State<Welcome> {
               body(
                 widget.store.online
                     ? 'No signup. We create a private guest session. Keep this browser to keep your access.'
-                    : 'Local demo · saved in this browser. No signup. Crew examples are simulated.',
+                    : 'Saved in this browser. No signup. Shared crews need a connection.',
               ),
               const SizedBox(height: 10),
               body(
@@ -642,7 +650,7 @@ class _HomeState extends State<Home> {
                     body(
                       s.online
                           ? 'Bring your friends into the journey.'
-                          : 'Explore a clearly labelled sample crew.',
+                          : 'A space for your future crew.',
                     ),
                   ],
                 ),
@@ -660,6 +668,33 @@ class _HomeState extends State<Home> {
   List<Widget> _crew() {
     final sample = !s.online;
     final c = s.crew;
+    if (sample) {
+      return [
+        eyebrow('SAME JOURNEY. DIFFERENT PACES.'),
+        const SizedBox(height: 12),
+        title('Start with you.\nMake room for friends.', size: 34),
+        const SizedBox(height: 22),
+        Panel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.people_alt_outlined, color: lime, size: 40),
+              const SizedBox(height: 16),
+              title('Your crew is still ahead.', size: 25),
+              const SizedBox(height: 12),
+              body(
+                'You can start moving on your own today. Shared crews are available when this app is connected. Your personal progress stays on this device.',
+              ),
+              const SizedBox(height: 18),
+              Primary(
+                'Take a little time for me',
+                onTap: () => _session(s.profile!.minutes),
+              ),
+            ],
+          ),
+        ),
+      ];
+    }
     if (!sample && c.isEmpty) {
       return [
         eyebrow('SAME JOURNEY. DIFFERENT PACES.'),
@@ -1094,7 +1129,7 @@ class _HomeState extends State<Home> {
                     const SizedBox(height: 18),
                     Wrap(
                       spacing: 8,
-                      children: kinds
+                      children: {...kinds, s.profile!.kind}
                           .map(
                             (k) => SelectionChip(
                               label: k,
@@ -1351,7 +1386,7 @@ class _HomeState extends State<Home> {
                 body(
                   s.online
                       ? 'Access uses a guest token saved in this browser. Clearing browser storage loses access. Don’t use a shared browser for private reflections.'
-                      : 'Local mode stores progress in this browser only. Clearing browser storage removes it. Fictional crew members are for demonstration.',
+                      : 'Local mode stores progress in this browser only. Clearing browser storage removes it. Shared crews need a connection.',
                 ),
                 const SizedBox(height: 14),
                 body(
@@ -1468,10 +1503,15 @@ class _SessionScreenState extends State<SessionScreen> {
         'Alternate gentle shoulder circles, ankle circles and easy standing reaches.',
         'Let your arms relax and take a few comfortable breaths.',
       ],
-      _ => [
+      'Strength' => [
         'Walk gently on the spot to warm up.',
         'Try a few comfortable chair sit-to-stands and wall push-ups. Rest between sets; skip anything uncomfortable.',
         'Walk slowly, relax your shoulders and breathe.',
+      ],
+      _ => [
+        'Choose a familiar movement and start gently.',
+        'Continue at a comfortable pace. Take breaks whenever you need.',
+        'Ease to a stop and take a comfortable breath.',
       ],
     };
     return Scaffold(

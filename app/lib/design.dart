@@ -8,7 +8,8 @@ const kinds = ['Walk', 'Mobility', 'Strength'];
 IconData kindIcon(String kind) => switch (kind) {
   'Walk' => Icons.directions_walk_rounded,
   'Mobility' => Icons.self_improvement_rounded,
-  _ => Icons.fitness_center_rounded,
+  'Strength' => Icons.fitness_center_rounded,
+  _ => Icons.sports_rounded,
 };
 
 class Panel extends StatelessWidget {
@@ -212,5 +213,116 @@ class SelectionChip extends StatelessWidget {
     ),
     side: BorderSide(color: selected ? lime : Colors.white24),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  );
+}
+
+class CustomRhythm extends StatelessWidget {
+  final String kind;
+  final int minutes;
+  final void Function(String, int) onChanged;
+  const CustomRhythm({
+    super.key,
+    required this.kind,
+    required this.minutes,
+    required this.onChanged,
+  });
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    children: [
+      OutlinedButton.icon(
+        icon: const Icon(Icons.edit_outlined, size: 17),
+        label: Text(kinds.contains(kind) ? 'Custom movement' : kind),
+        onPressed: () async {
+          final value = await showDialog<String>(
+            context: context,
+            builder: (_) => _CustomValue(
+              numeric: false,
+              initial: kinds.contains(kind) ? '' : kind,
+            ),
+          );
+          if (value != null && context.mounted) onChanged(value, minutes);
+        },
+      ),
+      OutlinedButton.icon(
+        icon: const Icon(Icons.timer_outlined, size: 17),
+        label: Text(
+          [5, 10, 20].contains(minutes)
+              ? 'Custom time'
+              : '$minutes min · custom',
+        ),
+        onPressed: () async {
+          final value = await showDialog<String>(
+            context: context,
+            builder: (_) => _CustomValue(numeric: true, initial: '$minutes'),
+          );
+          if (value != null && context.mounted) {
+            onChanged(kind, int.parse(value));
+          }
+        },
+      ),
+    ],
+  );
+}
+
+class _CustomValue extends StatefulWidget {
+  final bool numeric;
+  final String initial;
+  const _CustomValue({required this.numeric, required this.initial});
+  @override
+  State<_CustomValue> createState() => _CustomValueState();
+}
+
+class _CustomValueState extends State<_CustomValue> {
+  final form = GlobalKey<FormState>();
+  late final text = TextEditingController(text: widget.initial);
+  @override
+  void dispose() {
+    text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.numeric ? 'Your time, your pace' : 'Make it your move'),
+    content: Form(
+      key: form,
+      child: TextFormField(
+        controller: text,
+        autofocus: true,
+        maxLength: widget.numeric ? 2 : 20,
+        keyboardType: widget.numeric
+            ? TextInputType.number
+            : TextInputType.text,
+        decoration: InputDecoration(
+          labelText: widget.numeric ? 'Minutes · 2 to 60' : 'Movement name',
+        ),
+        validator: (value) {
+          if (widget.numeric) {
+            final n = int.tryParse(value ?? '');
+            return n == null || n < 2 || n > 60
+                ? 'Choose 2 to 60 minutes.'
+                : null;
+          }
+          return value == null || value.trim().isEmpty
+              ? 'Give your move a name.'
+              : null;
+        },
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      TextButton(
+        onPressed: () {
+          if (form.currentState!.validate()) {
+            Navigator.pop(context, text.text.trim());
+          }
+        },
+        child: const Text('Use this'),
+      ),
+    ],
   );
 }

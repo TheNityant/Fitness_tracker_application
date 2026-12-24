@@ -278,4 +278,36 @@ void main() {
       s.dispose();
     });
   }
+  testWidgets('custom movement and duration persist through preferences', (
+    tester,
+  ) async {
+    final s = await store();
+    await s.start(const Profile(name: 'Nityant'));
+    await tester.pumpWidget(RepTogetherApp(store: s, useFonts: false));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Settings and privacy'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Adjust my rhythm'));
+    await tester.tap(find.text('Adjust my rhythm'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Custom movement'));
+    await tester.tap(find.text('Custom movement'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, 'Cycling');
+    await tester.tap(find.text('Use this'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Custom time'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).last, '15');
+    await tester.tap(find.text('Use this'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Save my preferences'));
+    await tester.tap(find.text('Save my preferences'));
+    await tester.pumpAndSettle();
+    expect(s.profile!.kind, 'Cycling');
+    expect(s.profile!.minutes, 15);
+    expect(tester.takeException(), null);
+    await tester.pumpWidget(const SizedBox());
+    s.dispose();
+  });
 }

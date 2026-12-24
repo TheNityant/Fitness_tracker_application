@@ -14,7 +14,7 @@ flutter pub get
 flutter run -d edge --web-port 5300
 ```
 
-This starts **local demo mode**. Your own logs persist in this browser. Ari and Sam are explicitly fictional sample crew members; local mode does not share data with another device. No production Habit Tracker API or database is used.
+This starts **local demo mode**. Your own logs persist in this browser. Crew shows an honest empty state; local mode does not share data with another device. No production Habit Tracker API or database is used.
 
 ## Run real shared crews
 
@@ -94,3 +94,5 @@ Manrope is bundled for predictable first load and offline rendering. Its SIL Ope
 Started from Nityant Tiwari's Habit Tracker `updates` snapshot, imported intact before cleanup. Reworked for the fitness challenge. Original repository was not modified. All source is in this repository; no license for third-party distribution is implied beyond the applicable original/third-party terms.
 
 Manual logging supports dates within the previous year through today in your selected time zone. Profile edits affect future logs; existing recorded calendar dates are preserved. Retiring the last membership also retires the empty crew invite.
+
+Custom movement names (up to 20 characters) and planned durations (2–60 minutes) are available in onboarding and preferences. Custom timers use general pacing cues, without exercise-specific instructions. Weekly goals remain 1–7 days.

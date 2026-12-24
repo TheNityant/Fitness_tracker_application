@@ -15,7 +15,7 @@ import java.security.MessageDigest;
 public class FitnessStore {
   private final JdbcTemplate db;
   private final Clock clock;
-  private static final Set<String> KINDS = Set.of("Walk", "Mobility", "Strength");
+  private boolean validKind(String value) { return value != null && !value.isBlank() && value.length() <= 20 && value.chars().noneMatch(Character::isISOControl); }
   public FitnessStore(JdbcTemplate db, Clock clock) { this.db = db; this.clock = clock; }
   private String uuid() { return UUID.randomUUID().toString(); }
   private static ResponseStatusException bad(String text) { return new ResponseStatusException(BAD_REQUEST, text); }
@@ -34,7 +34,7 @@ public class FitnessStore {
     try { return ZoneId.of(value); } catch (DateTimeException e) { throw bad("Choose a valid IANA time zone."); }
   }
   private void validate(FitnessController.Profile p) {
-    if (!KINDS.contains(p.kind())) throw bad("Choose Walk, Mobility or Strength.");
+    if (!validKind(p.kind())) throw bad("Choose a movement name of 1 to 20 characters.");
     zone(p.zone());
   }
   @Transactional
@@ -55,7 +55,7 @@ public class FitnessStore {
   }
   public Map<String,Object> log(String auth, FitnessController.Activity a) {
     var u=user(auth); String id=u.get("id").toString();
-    if (!KINDS.contains(a.kind()) || !Set.of("manual","timer").contains(a.source())) throw bad("Invalid activity type or source.");
+    if (!validKind(a.kind()) || !Set.of("manual","timer").contains(a.source())) throw bad("Invalid activity type or source.");
     LocalDate day;
     try { day=LocalDate.parse(a.localDate()); } catch (DateTimeException e) { throw bad("Invalid activity date."); }
     LocalDate today=LocalDate.now(clock.withZone(zone(u.get("zone").toString())));

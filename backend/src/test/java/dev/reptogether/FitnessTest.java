@@ -98,4 +98,13 @@ class FitnessTest {
     mvc.perform(post("/api/crew/join").header("Authorization",lone).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\""+JsonPath.<String>read(empty,"$.invite_code")+"\"}")).andExpect(status().isNotFound());
   }
 
+  @Test void customMovementsWorkAcrossProfileAndActivity() throws Exception {
+    String auth=token("Custom");
+    mvc.perform(put("/api/me").header("Authorization",auth).contentType(MediaType.APPLICATION_JSON)
+      .content("{\"name\":\"Custom\",\"goal\":1,\"minutes\":15,\"kind\":\"Cycling\",\"zone\":\"UTC\"}"))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.kind").value("Cycling"));
+    mvc.perform(post("/api/activities").header("Authorization",auth).contentType(MediaType.APPLICATION_JSON)
+      .content(activity("cycling",LocalDate.now(ZoneOffset.UTC).toString(),"").replace("Walk","Cycling")))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.kind").value("Cycling"));
+  }
 }

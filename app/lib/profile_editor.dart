@@ -113,6 +113,14 @@ class _ProfileEditorState extends State<ProfileEditor> {
                   )
                   .toList(),
             ),
+            CustomRhythm(
+              kind: kind,
+              minutes: minutes,
+              onChanged: (k, n) => setState(() {
+                kind = k;
+                minutes = n;
+              }),
+            ),
             const SizedBox(height: 16),
             Row(
               children: [

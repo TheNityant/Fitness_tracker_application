@@ -76,3 +76,19 @@ The guide gives **26 December 2026, 11:59 PM IST**. Preserve working persistence
 - [Google Health verification](https://developers.google.com/health/app-verification) and [Health Connect](https://developer.android.com/health-and-fitness/health-connect): later integrations, outside MVP.
 
 Engagement framework application: Hook Model prompts → small action → meaningful progress/acknowledgment → next commitment; Fogg reduces effort; self-determination supports choice, competence and belonging. These inform design choices, not medical claims or proof that the app creates habits.
+
+## Placement review after user feedback
+
+| Feature | Placement and purpose | Ease of use |
+| --- | --- | --- |
+| Start / comeback | Today, before summary | One clear primary action; elapsed minutes saved |
+| Weekly rhythm | Today, before movement details | Today outlined; completed dates checked |
+| Shared goal and encouragement | Crew | Invite-only group; no global ranking or stranger feed |
+| Solo arrival | Crew empty state | Honest availability and a direct solo start; no fictional friends |
+| Streaks, milestones, recap | Progress | Separate card spacing; history-derived rewards without punishment |
+| Custom movement and duration | Onboarding and preferences | Labelled edit/time icons, validated dialogs; 2–60 minute plan and 1–7 days |
+| Private reflection | Activity history | Optional and excluded from crew feed and copied recap |
+
+Guide pages 10/16: explain value beyond group chat; open without login/install. Small crews are our product choice, not an explicit maximum in the brief. Keep guest sessions for review access. An AI companion is deferred: label it as AI, opt in to specific context, never share private reflections by default, and keep provider keys server-side. Chat adds moderation, retention and recovery work without proving the core shared fitness loop.
+
+Production still requires a deployed API and database; hiding a demo badge does not create shared persistence. API_BASE_URL is the backend address, not a Google or AI API key. Database credentials stay on the backend. No live provider has been added in this pass.

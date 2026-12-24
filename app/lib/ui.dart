@@ -1125,7 +1125,162 @@ class _HomeState extends State<Home> {
                               );
                               final picked = await showDatePicker(
                                 context: sheet,
-                                initial…1392 tokens truncated…ns: [
+                                initialDate: date,
+                                firstDate: today.subtract(Duration(days: 365)),
+                                lastDate: today,
+                                helpText: 'WHEN DID YOU MOVE?',
+                              );
+                              if (picked != null && sheet.mounted) {
+                                update(() => date = picked);
+                              }
+                            },
+                    ),
+                    SizedBox(height: 14),
+                    TextFormField(
+                      controller: minutes,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(labelText: 'Minutes'),
+                      validator: (v) {
+                        final n = int.tryParse(v ?? '');
+                        return n == null || n < 1 || n > 2147483647
+                            ? 'Enter a positive whole number of minutes.'
+                            : null;
+                      },
+                    ),
+                    SizedBox(height: 20),
+                    Primary(
+                      'Save my move',
+                      onTap: () async {
+                        if (!form.currentState!.validate() || s.busy) return;
+                        await attempt(sheet, () async {
+                          await s.log(
+                            Activity(
+                              id: id,
+                              clientId: id,
+                              kind: kind,
+                              minutes: int.parse(minutes.text),
+                              date: dayKey(date),
+                            ),
+                          );
+                          if (sheet.mounted) Navigator.pop(sheet);
+                          if (mounted) {
+                            setState(() => tab = 2);
+                            message(
+                              context,
+                              'Move saved. Nice work showing up.',
+                            );
+                          }
+                        });
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    await modal?.completed;
+    minutes.dispose();
+  }
+
+  Future<void> _reflection(Activity a) async {
+    final text = TextEditingController(text: a.reflection);
+    ModalRoute<dynamic>? modal;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: card,
+      builder: (sheet) {
+        modal = ModalRoute.of(sheet);
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            24,
+            24,
+            24,
+            MediaQuery.viewInsetsOf(sheet).bottom + 24,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                title('How did that feel?', size: 27),
+                SizedBox(height: 10),
+                body('Private to you. A sentence or a whole page—your call.'),
+                SizedBox(height: 18),
+                TextField(
+                  controller: text,
+                  minLines: 4,
+                  maxLines: 8,
+                  maxLength: 10000,
+                  keyboardType: TextInputType.multiline,
+                  decoration: InputDecoration(
+                    hintText:
+                        'A little lighter? More energized? Just glad you went?',
+                  ),
+                ),
+                SizedBox(height: 16),
+                Primary(
+                  'Save reflection',
+                  onTap: () => attempt(sheet, () async {
+                    await s.reflect(a, text.text);
+                    if (sheet.mounted) Navigator.pop(sheet);
+                  }),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    await modal?.completed;
+    text.dispose();
+  }
+
+  Future<void> _delete(Activity a) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Remove this activity?'),
+        content: Text(
+          'Your totals and crew contribution will update. This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: Text('Keep it'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (yes == true && mounted) await attempt(context, () => s.delete(a));
+  }
+
+  Future<void> _crewDialog({bool join = false, String initial = ''}) async {
+    final text = TextEditingController(text: initial);
+    ModalRoute<dynamic>? modal;
+    await showDialog<void>(
+      context: context,
+      builder: (c) {
+        modal = ModalRoute.of(c);
+        return AlertDialog(
+          title: Text(join ? 'Join your people' : 'Name your crew'),
+          content: TextField(
+            controller: text,
+            maxLength: join ? 12 : 40,
+            decoration: InputDecoration(
+              hintText: join
+                  ? '12-character invite code'
+                  : 'The little move club',
+            ),
+          ),
+          actions: [
             TextButton(
               onPressed: () => Navigator.pop(c),
               child: Text('Cancel'),

@@ -340,16 +340,6 @@ class _HomeState extends State<Home> {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: pill(
-                  s.online
-                      ? 'CONNECTED · PULL TO REFRESH'
-                      : 'LOCAL DEMO · ON THIS DEVICE',
-                  color: muted,
-                ),
-              ),
               if (s.error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
@@ -534,6 +524,47 @@ class _HomeState extends State<Home> {
               ),
             ),
           ],
+        ),
+      ),
+      section('Your rhythm this week', 'MON — SUN'),
+      Panel(
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: List.generate(7, (i) {
+            final start = monday(s.now);
+            final d = DateTime(start.year, start.month, start.day + i);
+            final done = s.stats.dates.contains(dayKey(d));
+            return Column(
+              children: [
+                Text(
+                  ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i],
+                  style: const TextStyle(color: muted, fontSize: 10),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  width: 31,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: done ? lime : Colors.white.withValues(alpha: .04),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(
+                      color: dayKey(d) == dayKey(s.now)
+                          ? lime.withValues(alpha: .6)
+                          : Colors.white10,
+                    ),
+                  ),
+                  child: Center(
+                    child: done
+                        ? const Icon(Icons.check, size: 16, color: ink)
+                        : Text(
+                            '${d.day}',
+                            style: const TextStyle(color: muted, fontSize: 11),
+                          ),
+                  ),
+                ),
+              ],
+            );
+          }),
         ),
       ),
       section(
@@ -800,7 +831,7 @@ class _HomeState extends State<Home> {
       if (sample) ...[
         const SizedBox(height: 12),
         body(
-          'For real invites and shared activity, run with API_BASE_URL. Setup instructions are in the README.',
+          'Shared crews are unavailable in this offline preview. Your personal progress stays on this device.',
         ),
       ] else ...[
         section('A little encouragement', 'LATEST MOVES'),
@@ -904,53 +935,13 @@ class _HomeState extends State<Home> {
           ),
         ],
       ),
+      const SizedBox(height: 24),
       WeekRecap(stats: stats, profile: s.profile!),
       section(
         'Milestones, not pressure',
         '${stats.milestones.where((m) => m.earned).length} EARNED',
       ),
       MilestoneGrid(stats: stats),
-      section('Your rhythm this week', 'MON — SUN'),
-      Panel(
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: List.generate(7, (i) {
-            final start = monday(s.now);
-            final d = DateTime(start.year, start.month, start.day + i);
-            final done = stats.dates.contains(dayKey(d));
-            return Column(
-              children: [
-                Text(
-                  ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i],
-                  style: const TextStyle(color: muted, fontSize: 10),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  width: 31,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: done ? lime : Colors.white.withValues(alpha: .04),
-                    borderRadius: BorderRadius.circular(11),
-                    border: Border.all(
-                      color: dayKey(d) == dayKey(s.now)
-                          ? lime.withValues(alpha: .6)
-                          : Colors.white10,
-                    ),
-                  ),
-                  child: Center(
-                    child: done
-                        ? const Icon(Icons.check, size: 16, color: ink)
-                        : Text(
-                            '${d.day}',
-                            style: const TextStyle(color: muted, fontSize: 11),
-                          ),
-                  ),
-                ),
-              ],
-            );
-          }),
-        ),
-      ),
       section('The little wins', '${s.activities.length} MOVES'),
       if (sorted.isEmpty)
         Panel(

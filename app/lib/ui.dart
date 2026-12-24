@@ -8,6 +8,7 @@ import 'design.dart';
 import 'profile_editor.dart';
 import 'journey_cards.dart';
 import 'companion.dart';
+import 'crew_chat.dart';
 
 class RepTogetherApp extends StatelessWidget {
   final AppStore store;
@@ -720,21 +721,11 @@ class _HomeState extends State<Home> {
         ),
       ];
     }
-    final members = sample
-        ? <Map<String, dynamic>>[
-            {
-              'name': s.profile!.name,
-              'credit': s.credit,
-              'goal': s.profile!.goal,
-            },
-            {'name': 'Ari', 'credit': 2, 'goal': 3},
-            {'name': 'Sam', 'credit': 1, 'goal': 2},
-          ]
-        : (c['members'] as List)
-              .map((m) => Map<String, dynamic>.from(m as Map))
-              .toList();
-    final count = sample ? s.credit + 3 : (c['credit'] as num).toInt();
-    final target = sample ? s.profile!.goal + 5 : (c['target'] as num).toInt();
+    final members = (c['members'] as List)
+        .map((m) => Map<String, dynamic>.from(m as Map))
+        .toList();
+    final count = (c['credit'] as num).toInt(),
+        target = (c['target'] as num).toInt();
     return [
       CompanionEntry(store: s),
       eyebrow('SAME JOURNEY. DIFFERENT PACES.'),
@@ -795,8 +786,10 @@ class _HomeState extends State<Home> {
                 'Copy crew invite',
                 icon: Icons.link,
                 onTap: () async {
+                  await s.refresh();
+                  if (!mounted) return;
                   final uri = Uri.base.replace(
-                    queryParameters: {'crew': c['invite_code'].toString()},
+                    queryParameters: {'crew': s.crew['invite_code'].toString()},
                   );
                   try {
                     await Clipboard.setData(
@@ -820,11 +813,22 @@ class _HomeState extends State<Home> {
               ),
               SizedBox(height: 12),
               SelectableText(
-                'Invite code · ${c['invite_code']}',
+                'Single-use invite · ${c['invite_code']}',
                 style: TextStyle(color: muted, fontSize: 12),
               ),
             ],
           ],
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: OutlinedButton.icon(
+          icon: const Icon(Icons.chat_bubble_outline),
+          label: const Text('Open crew conversation'),
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => CrewChat(store: s)),
+          ),
         ),
       ),
       section('Everyone’s showing up', '${members.length} PEOPLE'),

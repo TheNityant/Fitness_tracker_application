@@ -81,22 +81,37 @@ public class FitnessStore {
   public Map<String,Object> createCrew(String auth,String name) {
     var u=user(auth);String id=uuid(),code=uuid().replace("-", "").substring(0,12).toUpperCase(Locale.ROOT);
     db.update("INSERT INTO crews(id,name,invite_code,zone) VALUES(?,?,?,?)",id,name.strip(),code,u.get("zone"));
+    db.update("INSERT INTO crew_invites(code,crew_id) VALUES(?,?)",code,id);
     db.update("UPDATE memberships SET crew_id=? WHERE profile_id=?",id,u.get("id"));
     cleanupEmptyCrews();
     return crew(auth);
   }
   @Transactional
   public Map<String,Object> join(String auth,String code) {
-    var u=user(auth);var rows=db.queryForList("SELECT id FROM crews WHERE invite_code=? FOR UPDATE",code.toUpperCase(Locale.ROOT).strip());
-    if(rows.isEmpty()) throw new ResponseStatusException(NOT_FOUND,"Invite code not found.");
-    String target=rows.getFirst().get("id").toString();
-    if (!target.equals(membership(u.get("id").toString()))) {
-      Integer count=db.queryForObject("SELECT COUNT(*) FROM memberships WHERE crew_id=?",Integer.class,target);
-      if(count!=null && count>=8)throw new ResponseStatusException(CONFLICT,"This crew is full. Small crews hold up to 8 people.");
+    var u=user(auth); String person=u.get("id").toString();
+    var invites=db.queryForList("SELECT crew_id,claimed_by,consumed FROM crew_invites WHERE code=? FOR UPDATE",code.toUpperCase(Locale.ROOT).strip());
+    if(invites.isEmpty()) throw new ResponseStatusException(NOT_FOUND,"Invite code not found.");
+    var invite=invites.getFirst(); String target=invite.get("crew_id").toString();
+    db.queryForObject("SELECT id FROM crews WHERE id=? FOR UPDATE",String.class,target);
+    if(Boolean.TRUE.equals(invite.get("consumed"))) {
+      if(person.equals(invite.get("claimed_by")) && target.equals(membership(person))) return crew(auth);
+      throw new ResponseStatusException(GONE,"This invite has already been used. Ask a member for a fresh invite.");
     }
-    db.update("UPDATE memberships SET crew_id=? WHERE profile_id=?",target,u.get("id"));
-    cleanupEmptyCrews();
-    return crew(auth);
+    if(!target.equals(membership(person))) {
+      int count=db.queryForObject("SELECT COUNT(*) FROM memberships WHERE crew_id=?",Integer.class,target);
+      if(count>=8) throw new ResponseStatusException(CONFLICT,"This crew is full. Small crews hold up to 8 people.");
+      db.update("UPDATE memberships SET crew_id=? WHERE profile_id=?",target,person);
+    }
+    db.update("UPDATE crew_invites SET consumed=TRUE,claimed_by=? WHERE code=?",person,code.toUpperCase(Locale.ROOT).strip());
+    String next=uuid().replace("-", "").substring(0,12).toUpperCase(Locale.ROOT);
+    db.update("INSERT INTO crew_invites(code,crew_id) VALUES(?,?)",next,target);
+    db.update("UPDATE crews SET invite_code=? WHERE id=?",next,target);
+    cleanupEmptyCrews();return crew(auth);
+  }
+  public String requireCrew(String auth) {
+    String id=membership(user(auth).get("id").toString());
+    if(id==null) throw new ResponseStatusException(FORBIDDEN,"Join a crew to read or send crew messages.");
+    return id;
   }
   private void cleanupEmptyCrews() {
     db.update("DELETE FROM crews WHERE NOT EXISTS (SELECT 1 FROM memberships m WHERE m.crew_id=crews.id)");

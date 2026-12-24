@@ -88,7 +88,12 @@ class FitnessTest {
     String c=mvc.perform(post("/api/crew").header("Authorization",owner).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Small crew\"}"))
       .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     String code=JsonPath.read(c,"$.invite_code");
-    for(int i=0;i<7;i++)mvc.perform(post("/api/crew/join").header("Authorization",token("Member"+i)).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\""+code+"\"}")).andExpect(status().isOk());
+    for(int i=0;i<7;i++) {
+      String fresh=mvc.perform(get("/api/crew").header("Authorization",owner)).andReturn().getResponse().getContentAsString();
+      code=JsonPath.read(fresh,"$.invite_code");
+      mvc.perform(post("/api/crew/join").header("Authorization",token("Member"+i)).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\""+code+"\"}")).andExpect(status().isOk());
+    }
+    code=JsonPath.read(mvc.perform(get("/api/crew").header("Authorization",owner)).andReturn().getResponse().getContentAsString(),"$.invite_code");
     mvc.perform(post("/api/crew/join").header("Authorization",token("Ninth person")).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\""+code+"\"}")).andExpect(status().isConflict());
     mvc.perform(post("/api/crew/join").header("Authorization",owner).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\""+code+"\"}")).andExpect(status().isOk());
     String lone=token("Lone creator");
@@ -106,5 +111,23 @@ class FitnessTest {
     mvc.perform(post("/api/activities").header("Authorization",auth).contentType(MediaType.APPLICATION_JSON)
       .content(activity("cycling",LocalDate.now(ZoneOffset.UTC).toString(),"").replace("Walk","Cycling")))
       .andExpect(status().isOk()).andExpect(jsonPath("$.kind").value("Cycling"));
+  }
+  @Test void invitesAreSingleUseButMembershipAndChatPersist() throws Exception {
+    String a=token("Chat owner"),b=token("Chat friend"),other=token("Chat outsider");
+    String created=mvc.perform(post("/api/crew").header("Authorization",a).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Chat crew\"}")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    String code=JsonPath.read(created,"$.invite_code");
+    String invite="{\"code\":\""+code+"\"}";
+    mvc.perform(post("/api/crew/join").header("Authorization",b).contentType(MediaType.APPLICATION_JSON).content(invite)).andExpect(status().isOk());
+    mvc.perform(post("/api/crew/join").header("Authorization",b).contentType(MediaType.APPLICATION_JSON).content(invite)).andExpect(status().isOk());
+    mvc.perform(post("/api/crew/join").header("Authorization",other).contentType(MediaType.APPLICATION_JSON).content(invite)).andExpect(status().isGone());
+    String message="{\"id\":\"chat-retry\",\"text\":\"Shall we walk today?\"}";
+    for(int i=0;i<2;i++)mvc.perform(post("/api/crew/messages").header("Authorization",a).contentType(MediaType.APPLICATION_JSON).content(message)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+    mvc.perform(get("/api/crew/messages").header("Authorization",b)).andExpect(jsonPath("$[0].body").value("Shall we walk today?")).andExpect(jsonPath("$[0].mine").value(false));
+    mvc.perform(get("/api/crew/messages").header("Authorization",other)).andExpect(status().isForbidden());
+    mvc.perform(delete("/api/crew/messages/chat-retry").header("Authorization",b)).andExpect(status().isNotFound());
+    mvc.perform(delete("/api/crew").header("Authorization",b)).andExpect(status().isOk());
+    mvc.perform(get("/api/crew/messages").header("Authorization",b)).andExpect(status().isForbidden());
+    mvc.perform(delete("/api/crew/messages/chat-retry").header("Authorization",a)).andExpect(status().isOk());
+    mvc.perform(get("/api/crew/messages").header("Authorization",a)).andExpect(jsonPath("$.length()").value(0));
   }
 }

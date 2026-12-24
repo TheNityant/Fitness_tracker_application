@@ -1,0 +1,77 @@
+package dev.reptogether;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.http.MediaType;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.assertj.core.api.Assertions.*;
+import com.jayway.jsonpath.JsonPath;
+import java.time.*;
+import java.util.*;
+
+@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:fitness;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1"})
+@AutoConfigureMockMvc
+class FitnessTest {
+  @Autowired MockMvc mvc;
+  String token(String name) throws Exception {
+    String result=mvc.perform(post("/api/guests").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\""+name+"\",\"goal\":3,\"minutes\":10,\"kind\":\"Walk\",\"zone\":\"UTC\"}"))
+      .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    return "Bearer "+JsonPath.<String>read(result,"$.token");
+  }
+  String activity(String id,String date,String text){return "{\"clientId\":\""+id+"\",\"kind\":\"Walk\",\"minutes\":10,\"localDate\":\""+date+"\",\"reflection\":\""+text+"\",\"source\":\"manual\"}";}
+  String save(String auth,String client,String text) throws Exception {
+    String r=mvc.perform(post("/api/activities").header("Authorization",auth).contentType(MediaType.APPLICATION_JSON)
+      .content(activity(client,LocalDate.now(ZoneOffset.UTC).toString(),text))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    return JsonPath.read(r,"$.id");
+  }
+  @Test void requiresIdentityAndIsolatesActivities() throws Exception {
+    mvc.perform(get("/api/activities")).andExpect(status().isUnauthorized());
+    String alice=token("Alice"),bob=token("Bob"),id=save(alice,"first","private");
+    mvc.perform(get("/api/activities").header("Authorization",bob)).andExpect(content().json("[]"));
+    mvc.perform(delete("/api/activities/"+id).header("Authorization",bob)).andExpect(status().isNotFound());
+  }
+  @Test void retriesDoNotDuplicateAndLongTextSurvives() throws Exception {
+    String auth=token("Long text"),text="x".repeat(10000);
+    String first=save(auth,"retry",text);assertThat(save(auth,"retry",text)).isEqualTo(first);
+    mvc.perform(get("/api/activities").header("Authorization",auth)).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].reflection").value(text));
+    mvc.perform(post("/api/activities").header("Authorization",auth).contentType(MediaType.APPLICATION_JSON)
+      .content(activity("too_long",LocalDate.now(ZoneOffset.UTC).toString(),text+"x"))).andExpect(status().isBadRequest());
+  }
+  @Test void rejectsFutureDates() throws Exception {
+    mvc.perform(post("/api/activities").header("Authorization",token("Future")).contentType(MediaType.APPLICATION_JSON)
+      .content(activity("future",LocalDate.now(ZoneOffset.UTC).plusDays(1).toString(),""))).andExpect(status().isBadRequest());
+  }
+  @Test void crewsShareActivityButNeverReflections() throws Exception {
+    String a=token("Crew Alice"),b=token("Crew Bob"),outsider=token("Other");
+    String c=mvc.perform(post("/api/crew").header("Authorization",a).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Little moves\"}"))
+      .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    String code=JsonPath.read(c,"$.invite_code");
+    mvc.perform(post("/api/crew/join").header("Authorization",b).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\""+code+"\"}")).andExpect(status().isOk());
+    String id=save(a,"crew_first","PRIVATE_REFLECTION"); save(a,"crew_second","");
+    String feed=mvc.perform(get("/api/crew").header("Authorization",b)).andExpect(status().isOk()).andExpect(jsonPath("$.credit").value(1)).andReturn().getResponse().getContentAsString();
+    assertThat(feed).doesNotContain("PRIVATE_REFLECTION");
+    mvc.perform(post("/api/crew/cheers/"+id).header("Authorization",outsider)).andExpect(status().isForbidden());
+    mvc.perform(post("/api/crew/cheers/"+id).header("Authorization",b)).andExpect(status().isNoContent());
+    mvc.perform(post("/api/crew/cheers/"+id).header("Authorization",b)).andExpect(status().isNoContent());
+    String refreshed=mvc.perform(get("/api/crew").header("Authorization",b)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    List<Number> cheers=JsonPath.read(refreshed,"$.feed[?(@.id=='"+id+"')].cheers");
+    assertThat(cheers).hasSize(1); assertThat(cheers.getFirst().intValue()).isEqualTo(1);
+  }
+  @Test void progressHandlesGapsDuplicatesAndWeekBoundaries() {
+    LocalDate today=LocalDate.of(2026,12,24);
+    var dates=List.of(today.minusDays(1),today.minusDays(2),today.minusDays(2),today.minusDays(9));
+    assertThat(Progress.currentStreak(dates,today)).isEqualTo(2);
+    assertThat(Progress.bestStreak(dates)).isEqualTo(2);
+    assertThat(Progress.weeklyCredit(dates,today,1)).isEqualTo(1);
+    assertThat(Progress.currentStreak(List.of(today.minusDays(5),today),today)).isEqualTo(1);
+  }
+  @Test void eraseRevokesGuestAndRemovesHistory() throws Exception {
+    String auth=token("Delete me"); save(auth,"delete","");
+    mvc.perform(delete("/api/me").header("Authorization",auth)).andExpect(status().isNoContent());
+    mvc.perform(get("/api/me").header("Authorization",auth)).andExpect(status().isUnauthorized());
+  }
+}

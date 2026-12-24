@@ -1,0 +1,1708 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'model.dart';
+import 'store.dart';
+
+const ink = Color(0xFF050706),
+    card = Color(0xFF101811),
+    lime = Color(0xFFB7FF00);
+const muted = Color(0xFFA4AEA5), white = Color(0xFFF4F7F2);
+const kinds = ['Walk', 'Mobility', 'Strength'];
+IconData kindIcon(String kind) => switch (kind) {
+  'Walk' => Icons.directions_walk_rounded,
+  'Mobility' => Icons.self_improvement_rounded,
+  _ => Icons.fitness_center_rounded,
+};
+
+class RepTogetherApp extends StatelessWidget {
+  final AppStore store;
+  final bool useFonts;
+  const RepTogetherApp({super.key, required this.store, this.useFonts = true});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'RepTogether · Every rep moves you forward',
+    debugShowCheckedModeBanner: false,
+    initialRoute: '/',
+    theme: ThemeData(
+      brightness: Brightness.dark,
+      scaffoldBackgroundColor: ink,
+      colorScheme: const ColorScheme.dark(
+        primary: lime,
+        surface: card,
+        onPrimary: ink,
+        onSurface: white,
+      ),
+      fontFamily: useFonts ? 'Manrope' : null,
+      textTheme: ThemeData.dark().textTheme.apply(
+        fontFamily: useFonts ? 'Manrope' : null,
+        bodyColor: white,
+        displayColor: white,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: const Color(0xFF18221A),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide.none,
+        ),
+      ),
+      snackBarTheme: const SnackBarThemeData(
+        backgroundColor: Color(0xFF26362A),
+        contentTextStyle: TextStyle(color: white),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        constraints: BoxConstraints(maxWidth: 440),
+      ),
+      useMaterial3: true,
+    ),
+    home: LayoutBuilder(
+      builder: (context, size) {
+        final framed = size.maxWidth > 500;
+        return Container(
+          decoration: const BoxDecoration(
+            gradient: RadialGradient(
+              center: Alignment.topCenter,
+              radius: 1.4,
+              colors: [Color(0xFF1B2A1B), Color(0xFF070A08)],
+            ),
+          ),
+          alignment: Alignment.center,
+          padding: EdgeInsets.symmetric(vertical: framed ? 20 : 0),
+          child: Container(
+            width: math.min(440, size.maxWidth),
+            decoration: BoxDecoration(
+              color: ink,
+              borderRadius: BorderRadius.circular(framed ? 30 : 0),
+              border: framed ? Border.all(color: Colors.white12) : null,
+              boxShadow: framed
+                  ? [const BoxShadow(color: Colors.black54, blurRadius: 70)]
+                  : null,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: AnimatedBuilder(
+              animation: store,
+              builder: (_, _) => store.profile == null
+                  ? Welcome(store: store)
+                  : Home(store: store),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+class Panel extends StatelessWidget {
+  final Widget child;
+  final bool glow;
+  const Panel({super.key, required this.child, this.glow = false});
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(22),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(22),
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: glow
+            ? [const Color(0xFF263D18), const Color(0xFF101B10)]
+            : [const Color(0xFF151F16), const Color(0xFF0E1410)],
+      ),
+      border: Border.all(color: Colors.white.withValues(alpha: .09)),
+    ),
+    child: child,
+  );
+}
+
+class Primary extends StatelessWidget {
+  final String text;
+  final VoidCallback? onTap;
+  final IconData icon;
+  const Primary(
+    this.text, {
+    super.key,
+    required this.onTap,
+    this.icon = Icons.arrow_forward_rounded,
+  });
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    height: 54,
+    child: FilledButton(
+      onPressed: onTap,
+      style: FilledButton.styleFrom(
+        backgroundColor: lime,
+        foregroundColor: const Color(0xFF101800),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Flexible(
+            child: Text(
+              text,
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Icon(icon, size: 20),
+        ],
+      ),
+    ),
+  );
+}
+
+Widget eyebrow(String text) => Text(
+  text.toUpperCase(),
+  style: const TextStyle(
+    color: muted,
+    fontSize: 10,
+    fontWeight: FontWeight.w800,
+    letterSpacing: 2,
+  ),
+);
+Widget title(String text, {double size = 28}) => Text(
+  text,
+  style: TextStyle(
+    fontSize: size,
+    height: 1.1,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -1,
+  ),
+);
+Widget body(String text) =>
+    Text(text, style: const TextStyle(color: muted, height: 1.6, fontSize: 13));
+Widget section(String name, String detail) => Padding(
+  padding: const EdgeInsets.only(top: 28, bottom: 14),
+  child: Row(
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    children: [
+      Expanded(
+        child: Text(
+          name,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+        ),
+      ),
+      const SizedBox(width: 12),
+      Text(detail, style: const TextStyle(color: muted, fontSize: 11)),
+    ],
+  ),
+);
+Widget pill(String text, {Color color = lime}) => Container(
+  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+  decoration: BoxDecoration(
+    color: color.withValues(alpha: .1),
+    borderRadius: BorderRadius.circular(30),
+    border: Border.all(color: color.withValues(alpha: .2)),
+  ),
+  child: Text(
+    text,
+    style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700),
+  ),
+);
+void message(BuildContext context, String text) =>
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+Future<void> attempt(
+  BuildContext context,
+  Future<void> Function() action,
+) async {
+  try {
+    await action();
+  } catch (e) {
+    if (context.mounted) message(context, e.toString());
+  }
+}
+
+class Welcome extends StatefulWidget {
+  final AppStore store;
+  const Welcome({super.key, required this.store});
+  @override
+  State<Welcome> createState() => _WelcomeState();
+}
+
+class _WelcomeState extends State<Welcome> {
+  final name = TextEditingController();
+  final form = GlobalKey<FormState>();
+  String kind = 'Walk', zone = 'Asia/Kolkata';
+  int minutes = 10, goal = 3;
+  @override
+  void dispose() {
+    name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(26),
+        child: Form(
+          key: form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.blur_on_rounded, color: lime, size: 30),
+                  const SizedBox(width: 9),
+                  const Text(
+                    'reptogether',
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -.8,
+                    ),
+                  ),
+                  const Spacer(),
+                  pill('BETA'),
+                ],
+              ),
+              const SizedBox(height: 38),
+              eyebrow('YOUR PACE. YOUR PEOPLE.'),
+              const SizedBox(height: 12),
+              title('Big energy.\nSmall beginnings.', size: 42),
+              const SizedBox(height: 15),
+              body(
+                'A little movement. A crew in your corner.\nFind a rhythm that fits your actual life.',
+              ),
+              SizedBox(
+                height: 155,
+                child: Center(
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      SizedBox(
+                        width: 145,
+                        height: 145,
+                        child: CustomPaint(painter: OrbitPainter(.72)),
+                      ),
+                      const Icon(
+                        Icons.directions_walk_rounded,
+                        size: 68,
+                        color: lime,
+                      ),
+                      Positioned(
+                        right: 20,
+                        bottom: 15,
+                        child: pill('EVERY REP COUNTS'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: name,
+                maxLength: 40,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'What should we call you?',
+                  counterText: '',
+                ),
+                validator: (s) => s == null || s.trim().isEmpty
+                    ? 'Add a name to get started.'
+                    : null,
+              ),
+              const SizedBox(height: 20),
+              eyebrow('WHAT FEELS LIKE YOU?'),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: kinds
+                    .map(
+                      (k) => ChoiceChip(
+                        label: Text(k),
+                        avatar: Icon(kindIcon(k), size: 17),
+                        selected: kind == k,
+                        onSelected: (_) => setState(() => kind = k),
+                      ),
+                    )
+                    .toList(),
+              ),
+              const SizedBox(height: 18),
+              eyebrow('A LITTLE TIME IS ENOUGH'),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: [5, 10, 20]
+                    .map(
+                      (n) => ChoiceChip(
+                        label: Text('$n min'),
+                        selected: minutes == n,
+                        onSelected: (_) => setState(() => minutes = n),
+                      ),
+                    )
+                    .toList(),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(child: body('Movement days per week')),
+                  IconButton(
+                    onPressed: goal > 1 ? () => setState(() => goal--) : null,
+                    icon: const Icon(Icons.remove_circle_outline),
+                  ),
+                  Text(
+                    '$goal',
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: goal < 7 ? () => setState(() => goal++) : null,
+                    icon: const Icon(Icons.add_circle_outline),
+                  ),
+                ],
+              ),
+              DropdownButtonFormField<String>(
+                initialValue: zone,
+                decoration: const InputDecoration(labelText: 'Your time zone'),
+                isExpanded: true,
+                items:
+                    [
+                          'Asia/Kolkata',
+                          'UTC',
+                          'Europe/London',
+                          'America/New_York',
+                          'America/Los_Angeles',
+                          'Asia/Singapore',
+                          'Australia/Sydney',
+                        ]
+                        .map((z) => DropdownMenuItem(value: z, child: Text(z)))
+                        .toList(),
+                onChanged: (z) => setState(() => zone = z!),
+              ),
+              const SizedBox(height: 18),
+              Primary(
+                widget.store.busy
+                    ? 'Finding your rhythm…'
+                    : 'Let’s find your rhythm',
+                onTap: widget.store.busy
+                    ? null
+                    : () {
+                        if (form.currentState!.validate()) {
+                          attempt(
+                            context,
+                            () => widget.store.start(
+                              Profile(
+                                name: name.text.trim(),
+                                kind: kind,
+                                minutes: minutes,
+                                goal: goal,
+                                zone: zone,
+                              ),
+                            ),
+                          );
+                        }
+                      },
+              ),
+              const SizedBox(height: 12),
+              body(
+                widget.store.online
+                    ? 'No signup. We create a private guest session. Keep this browser to keep your access.'
+                    : 'Local demo · saved in this browser. No signup. Crew examples are simulated.',
+              ),
+              const SizedBox(height: 10),
+              body(
+                'General movement suggestions, not medical advice. Choose a comfortable pace and stop if you feel pain.',
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class Home extends StatefulWidget {
+  final AppStore store;
+  const Home({super.key, required this.store});
+  @override
+  State<Home> createState() => _HomeState();
+}
+
+class _HomeState extends State<Home> {
+  int tab = 0;
+  bool inviteHandled = false;
+  AppStore get s => widget.store;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final code = Uri.base.queryParameters['crew'];
+      if (code != null && s.online && !inviteHandled) {
+        inviteHandled = true;
+        _crewDialog(join: true, initial: code);
+      }
+    });
+  }
+
+  Future<void> _refresh() => attempt(context, () => s.refresh());
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      bottom: false,
+      child: RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 30),
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.blur_on_rounded, color: lime, size: 25),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'reptogether',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -.7,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Settings and privacy',
+                  onPressed: _settings,
+                  icon: CircleAvatar(
+                    radius: 17,
+                    backgroundColor: lime.withValues(alpha: .12),
+                    child: Text(
+                      s.profile!.name.characters.first.toUpperCase(),
+                      style: const TextStyle(
+                        color: lime,
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: pill(
+                s.online
+                    ? 'CONNECTED · PULL TO REFRESH'
+                    : 'LOCAL DEMO · ON THIS DEVICE',
+                color: muted,
+              ),
+            ),
+            if (s.error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  s.error!,
+                  style: const TextStyle(color: Color(0xFFFFC59A)),
+                ),
+              ),
+            if (s.busy)
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: LinearProgressIndicator(minHeight: 2),
+              ),
+            const SizedBox(height: 28),
+            ...switch (tab) {
+              0 => _today(),
+              1 => _crew(),
+              _ => _progress(),
+            },
+          ],
+        ),
+      ),
+    ),
+    bottomNavigationBar: SafeArea(
+      top: false,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+        padding: const EdgeInsets.all(7),
+        decoration: BoxDecoration(
+          color: const Color(0xFF151D17),
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(color: Colors.white12),
+        ),
+        child: Row(
+          children: List.generate(
+            3,
+            (i) => Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => setState(() => tab = i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  decoration: BoxDecoration(
+                    color: tab == i
+                        ? lime.withValues(alpha: .12)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        [
+                          Icons.grid_view_rounded,
+                          Icons.people_alt_rounded,
+                          Icons.insights_rounded,
+                        ][i],
+                        color: tab == i ? lime : muted,
+                        size: 21,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        ['Today', 'Crew', 'Progress'][i],
+                        style: TextStyle(
+                          color: tab == i ? lime : muted,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  List<Widget> _today() {
+    final comeback = s.stats.needsComeback;
+    final goal = s.profile!.goal;
+    return [
+      eyebrow('EVERY REP MOVES YOU FORWARD'),
+      const SizedBox(height: 10),
+      title(
+        'Hey ${s.profile!.name.split(' ').first},\nlet’s make a little move.',
+        size: 31,
+      ),
+      const SizedBox(height: 22),
+      Panel(
+        glow: true,
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  pill('YOUR WEEK, YOUR PACE'),
+                  const SizedBox(height: 18),
+                  Text(
+                    '${s.credit} of $goal',
+                    style: const TextStyle(
+                      fontSize: 37,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -1.6,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  body('movement days this week'),
+                  const SizedBox(height: 16),
+                  Text(
+                    s.credit >= goal
+                        ? 'You kept your promise. Nice work.'
+                        : '${goal - s.credit} small steps to your weekly goal.',
+                    style: const TextStyle(color: lime, fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(
+              width: 83,
+              height: 100,
+              child: CustomPaint(
+                painter: OrbitPainter(s.credit / goal),
+                child: const Icon(Icons.bolt_rounded, color: lime, size: 34),
+              ),
+            ),
+          ],
+        ),
+      ),
+      section(
+        comeback ? 'Your comeback starts small' : 'Made for your today',
+        comeback ? 'NO RESET NEEDED' : '${s.profile!.minutes} MIN',
+      ),
+      Panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: lime.withValues(alpha: .1),
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: Icon(kindIcon(s.profile!.kind), color: lime, size: 28),
+                ),
+                const Spacer(),
+                pill('BEGINNER FRIENDLY'),
+              ],
+            ),
+            const SizedBox(height: 20),
+            title(
+              comeback
+                  ? 'A fresh start.\nNot a start over.'
+                  : switch (s.profile!.kind) {
+                      'Walk' => 'Fresh air.\nFresh headspace.',
+                      'Mobility' => 'Less tension.\nMore you.',
+                      _ => 'A little stronger.\nOne rep at a time.',
+                    },
+              size: 28,
+            ),
+            const SizedBox(height: 12),
+            body(
+              comeback
+                  ? 'Your progress is still here. Try a gentle 5-minute session and see how you feel.'
+                  : 'No equipment. No perfect pace. Just a little time for yourself.',
+            ),
+            const SizedBox(height: 20),
+            Primary(
+              comeback
+                  ? 'Take 5 minutes for you'
+                  : 'Start my ${s.profile!.minutes}-min move',
+              icon: Icons.play_arrow_rounded,
+              onTap: s.busy
+                  ? null
+                  : () => _session(comeback ? 5 : s.profile!.minutes),
+            ),
+            Center(
+              child: TextButton(
+                onPressed: s.busy ? null : _manual,
+                child: const Text(
+                  'Already moved? Log it here',
+                  style: TextStyle(color: muted, fontSize: 12),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      section('Better with your people', 'YOUR CREW'),
+      InkWell(
+        onTap: () => setState(() => tab = 1),
+        borderRadius: BorderRadius.circular(22),
+        child: Panel(
+          child: Row(
+            children: [
+              const Icon(Icons.people_alt_rounded, color: lime, size: 28),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      s.crew.isNotEmpty
+                          ? s.crew['name'].toString()
+                          : 'Small moves. Shared wins.',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 5),
+                    body(
+                      s.online
+                          ? 'Bring your friends into the journey.'
+                          : 'Explore a clearly labelled sample crew.',
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.arrow_forward_rounded, color: muted, size: 18),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: 22),
+      Center(child: body('Rest counts as looking after yourself.')),
+    ];
+  }
+
+  List<Widget> _crew() {
+    final sample = !s.online;
+    final c = s.crew;
+    if (!sample && c.isEmpty) {
+      return [
+        eyebrow('SAME JOURNEY. DIFFERENT PACES.'),
+        const SizedBox(height: 10),
+        title('Your people.\nYour little push.', size: 36),
+        const SizedBox(height: 20),
+        Panel(
+          glow: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.people_alt_rounded, color: lime, size: 46),
+              const SizedBox(height: 18),
+              title('Start a crew', size: 26),
+              const SizedBox(height: 12),
+              body(
+                'You choose your own goals. Every completed movement day brings your crew closer.',
+              ),
+              const SizedBox(height: 22),
+              Primary(
+                'Create my crew',
+                onTap: s.busy ? null : () => _crewDialog(),
+              ),
+              const SizedBox(height: 8),
+              Center(
+                child: TextButton(
+                  onPressed: s.busy ? null : () => _crewDialog(join: true),
+                  child: const Text('I have an invite code'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ];
+    }
+    final members = sample
+        ? <Map<String, dynamic>>[
+            {
+              'name': s.profile!.name,
+              'credit': s.credit,
+              'goal': s.profile!.goal,
+            },
+            {'name': 'Ari', 'credit': 2, 'goal': 3},
+            {'name': 'Sam', 'credit': 1, 'goal': 2},
+          ]
+        : (c['members'] as List)
+              .map((m) => Map<String, dynamic>.from(m as Map))
+              .toList();
+    final count = sample ? s.credit + 3 : (c['credit'] as num).toInt();
+    final target = sample ? s.profile!.goal + 5 : (c['target'] as num).toInt();
+    return [
+      eyebrow('SAME JOURNEY. DIFFERENT PACES.'),
+      const SizedBox(height: 10),
+      title(sample ? 'The little\nmove club.' : c['name'].toString(), size: 37),
+      const SizedBox(height: 12),
+      body(
+        sample
+            ? 'Sample crew · Ari and Sam are fictional. Their activity is simulated; your own progress is real and local.'
+            : 'Everyone has their own goal. Every movement day helps. Crew week uses ${c['zone']}.',
+      ),
+      const SizedBox(height: 22),
+      Panel(
+        glow: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            pill('THIS WEEK’S SHARED JOURNEY'),
+            const SizedBox(height: 18),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  '$count',
+                  style: const TextStyle(
+                    fontSize: 55,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -2,
+                  ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 12, left: 8),
+                    child: body('/ $target movement days'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: LinearProgressIndicator(
+                value: target == 0
+                    ? 0
+                    : (count / target).clamp(0, 1).toDouble(),
+                minHeight: 9,
+                color: lime,
+                backgroundColor: Colors.white12,
+              ),
+            ),
+            const SizedBox(height: 16),
+            body(
+              'One credit per person, per day. Each contribution is capped at their weekly goal.',
+            ),
+            if (!sample) ...[
+              const SizedBox(height: 15),
+              Primary(
+                'Copy crew invite',
+                icon: Icons.link,
+                onTap: () async {
+                  final uri = Uri.base.replace(
+                    queryParameters: {'crew': c['invite_code'].toString()},
+                  );
+                  await Clipboard.setData(ClipboardData(text: uri.toString()));
+                  if (mounted) {
+                    message(
+                      context,
+                      'Invite copied · code ${c['invite_code']}',
+                    );
+                  }
+                },
+              ),
+            ],
+          ],
+        ),
+      ),
+      section('Everyone’s showing up', '${members.length} PEOPLE'),
+      ...members.map(
+        (m) => Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Panel(
+            child: Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: lime.withValues(alpha: .12),
+                  child: Text(
+                    m['name'].toString().characters.first.toUpperCase(),
+                    style: const TextStyle(color: lime),
+                  ),
+                ),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Text(
+                    m['name'].toString(),
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                pill('${m['credit']} / ${m['goal']}'),
+              ],
+            ),
+          ),
+        ),
+      ),
+      if (sample) ...[
+        const SizedBox(height: 12),
+        body(
+          'For real invites and shared activity, run with API_BASE_URL. Setup instructions are in the README.',
+        ),
+      ] else ...[
+        section('A little encouragement', 'LATEST MOVES'),
+        if ((c['feed'] as List).isEmpty)
+          body(
+            'Your first shared win is waiting. Complete a session to get things moving.',
+          ),
+        ...(c['feed'] as List).map(
+          (f) => Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Panel(
+              child: Row(
+                children: [
+                  Icon(kindIcon(f['kind'].toString()), color: lime),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${f['name']} · ${f['kind']}',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        body('${f['minutes']} min · ${f['local_date']}'),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Cheer this activity',
+                    onPressed: s.busy || f['cheered'] == true
+                        ? null
+                        : () => attempt(
+                            context,
+                            () => s.cheer(f['id'].toString()),
+                          ),
+                    icon: Icon(
+                      f['cheered'] == true
+                          ? Icons.favorite
+                          : Icons.favorite_border,
+                      color: f['cheered'] == true ? lime : muted,
+                    ),
+                  ),
+                  Text('${f['cheers']}', style: const TextStyle(color: muted)),
+                ],
+              ),
+            ),
+          ),
+        ),
+        TextButton(
+          onPressed: s.busy ? null : () => attempt(context, () => s.leave()),
+          child: const Text('Leave this crew', style: TextStyle(color: muted)),
+        ),
+      ],
+    ];
+  }
+
+  List<Widget> _progress() {
+    final stats = s.stats;
+    final sorted = [...s.activities]..sort((a, b) => b.date.compareTo(a.date));
+    return [
+      eyebrow('PROOF YOU’RE MOVING FORWARD'),
+      const SizedBox(height: 10),
+      title('Look at you\nshowing up.', size: 37),
+      const SizedBox(height: 14),
+      body(
+        'Every small effort stays with you. A missed day doesn’t erase the journey.',
+      ),
+      const SizedBox(height: 22),
+      Row(
+        children: [
+          Expanded(
+            child: _stat(
+              '${stats.dates.length}',
+              'days you moved',
+              Icons.wb_sunny_outlined,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _stat('${stats.minutes}', 'minutes for you', Icons.schedule),
+          ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      Row(
+        children: [
+          Expanded(
+            child: _stat(
+              '${stats.currentStreak}',
+              'current day streak',
+              Icons.local_fire_department_outlined,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _stat(
+              '${stats.bestStreak}',
+              'best day streak',
+              Icons.auto_awesome,
+            ),
+          ),
+        ],
+      ),
+      section('Your rhythm this week', 'MON — SUN'),
+      Panel(
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: List.generate(7, (i) {
+            final start = monday(s.now);
+            final d = DateTime(start.year, start.month, start.day + i);
+            final done = stats.dates.contains(dayKey(d));
+            return Column(
+              children: [
+                Text(
+                  ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i],
+                  style: const TextStyle(color: muted, fontSize: 10),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  width: 31,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: done ? lime : Colors.white.withValues(alpha: .04),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(
+                      color: dayKey(d) == dayKey(s.now)
+                          ? lime.withValues(alpha: .6)
+                          : Colors.white10,
+                    ),
+                  ),
+                  child: Center(
+                    child: done
+                        ? const Icon(Icons.check, size: 16, color: ink)
+                        : Text(
+                            '${d.day}',
+                            style: const TextStyle(color: muted, fontSize: 11),
+                          ),
+                  ),
+                ),
+              ],
+            );
+          }),
+        ),
+      ),
+      section('The little wins', '${s.activities.length} MOVES'),
+      if (sorted.isEmpty)
+        Panel(
+          child: Column(
+            children: [
+              const Icon(Icons.spa_outlined, color: lime, size: 38),
+              const SizedBox(height: 14),
+              title('Your first win is ahead.', size: 22),
+              const SizedBox(height: 10),
+              body('A five-minute walk is a perfectly good beginning.'),
+            ],
+          ),
+        ),
+      ...sorted.map(
+        (a) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Panel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(kindIcon(a.kind), color: lime),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${a.kind} · ${a.minutes} min',
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          body(
+                            '${a.date} · ${a.source == 'timer' ? 'in-app timer' : 'self-reported'}',
+                          ),
+                        ],
+                      ),
+                    ),
+                    PopupMenuButton<String>(
+                      tooltip: 'Activity options',
+                      onSelected: (v) {
+                        if (v == 'edit') {
+                          _reflection(a);
+                        } else {
+                          _delete(a);
+                        }
+                      },
+                      itemBuilder: (_) => [
+                        const PopupMenuItem(
+                          value: 'edit',
+                          child: Text('Edit reflection'),
+                        ),
+                        const PopupMenuItem(
+                          value: 'delete',
+                          child: Text('Delete activity'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                if (a.reflection.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  Text(
+                    a.reflection,
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: muted, height: 1.5),
+                  ),
+                  TextButton(
+                    onPressed: () => _reflection(a),
+                    child: const Text('Read / edit reflection'),
+                  ),
+                ] else
+                  TextButton(
+                    onPressed: () => _reflection(a),
+                    child: const Text(
+                      '+ Add a reflection',
+                      style: TextStyle(color: lime, fontSize: 12),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ];
+  }
+
+  Widget _stat(String value, String label, IconData icon) => Panel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: lime, size: 20),
+        const SizedBox(height: 14),
+        Text(
+          value,
+          style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 5),
+        Text(label, style: const TextStyle(color: muted, fontSize: 10)),
+      ],
+    ),
+  );
+
+  Future<void> _session(int minutes) async {
+    final result = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => SessionScreen(store: s, minutes: minutes),
+      ),
+    );
+    if (result == true && mounted) {
+      message(context, 'That little move counts. Your progress is saved.');
+      setState(() => tab = 2);
+    }
+  }
+
+  Future<void> _manual() async {
+    final id = newId();
+    final minutes = TextEditingController(text: s.profile!.minutes.toString());
+    String kind = s.profile!.kind;
+    final form = GlobalKey<FormState>();
+    ModalRoute<dynamic>? modal;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: card,
+      builder: (sheet) {
+        modal = ModalRoute.of(sheet);
+        return StatefulBuilder(
+          builder: (_, update) => Padding(
+            padding: EdgeInsets.fromLTRB(
+              24,
+              24,
+              24,
+              MediaQuery.viewInsetsOf(sheet).bottom + 24,
+            ),
+            child: SingleChildScrollView(
+              child: Form(
+                key: form,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    title('You moved. That counts.', size: 26),
+                    const SizedBox(height: 12),
+                    body(
+                      'Log today’s activity. This is self-reported, not synced from a wearable.',
+                    ),
+                    const SizedBox(height: 18),
+                    Wrap(
+                      spacing: 8,
+                      children: kinds
+                          .map(
+                            (k) => ChoiceChip(
+                              label: Text(k),
+                              selected: k == kind,
+                              onSelected: (_) => update(() => kind = k),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: minutes,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Minutes (1–180)',
+                      ),
+                      validator: (v) {
+                        final n = int.tryParse(v ?? '');
+                        return n == null || n < 1 || n > 180
+                            ? 'Enter 1 to 180 minutes.'
+                            : null;
+                      },
+                    ),
+                    const SizedBox(height: 20),
+                    Primary(
+                      'Save my move',
+                      onTap: () async {
+                        if (!form.currentState!.validate() || s.busy) return;
+                        await attempt(sheet, () async {
+                          await s.log(
+                            Activity(
+                              id: id,
+                              clientId: id,
+                              kind: kind,
+                              minutes: int.parse(minutes.text),
+                              date: dayKey(s.now),
+                            ),
+                          );
+                          if (sheet.mounted) Navigator.pop(sheet);
+                          if (mounted) {
+                            setState(() => tab = 2);
+                            message(
+                              context,
+                              'Move saved. Nice work showing up.',
+                            );
+                          }
+                        });
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    await modal?.completed;
+    minutes.dispose();
+  }
+
+  Future<void> _reflection(Activity a) async {
+    final text = TextEditingController(text: a.reflection);
+    ModalRoute<dynamic>? modal;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: card,
+      builder: (sheet) {
+        modal = ModalRoute.of(sheet);
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            24,
+            24,
+            24,
+            MediaQuery.viewInsetsOf(sheet).bottom + 24,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                title('How did that feel?', size: 27),
+                const SizedBox(height: 10),
+                body('Private to you. A sentence or a whole page—your call.'),
+                const SizedBox(height: 18),
+                TextField(
+                  controller: text,
+                  minLines: 4,
+                  maxLines: 8,
+                  maxLength: 10000,
+                  keyboardType: TextInputType.multiline,
+                  decoration: const InputDecoration(
+                    hintText:
+                        'A little lighter? More energized? Just glad you went?',
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Primary(
+                  'Save reflection',
+                  onTap: () => attempt(sheet, () async {
+                    await s.reflect(a, text.text);
+                    if (sheet.mounted) Navigator.pop(sheet);
+                  }),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    await modal?.completed;
+    text.dispose();
+  }
+
+  Future<void> _delete(Activity a) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Remove this activity?'),
+        content: const Text(
+          'Your totals and crew contribution will update. This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Keep it'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (yes == true && mounted) await attempt(context, () => s.delete(a));
+  }
+
+  Future<void> _crewDialog({bool join = false, String initial = ''}) async {
+    final text = TextEditingController(text: initial);
+    ModalRoute<dynamic>? modal;
+    await showDialog<void>(
+      context: context,
+      builder: (c) {
+        modal = ModalRoute.of(c);
+        return AlertDialog(
+          title: Text(join ? 'Join your people' : 'Name your crew'),
+          content: TextField(
+            controller: text,
+            maxLength: join ? 12 : 40,
+            decoration: InputDecoration(
+              hintText: join
+                  ? '12-character invite code'
+                  : 'The little move club',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () {
+                if (text.text.trim().isEmpty || s.busy) return;
+                attempt(c, () async {
+                  await s.crewAction(
+                    join ? 'join' : 'create',
+                    text.text.trim(),
+                  );
+                  if (c.mounted) Navigator.pop(c);
+                });
+              },
+              child: Text(join ? 'Join crew' : 'Create crew'),
+            ),
+          ],
+        );
+      },
+    );
+    await modal?.completed;
+    text.dispose();
+  }
+
+  Future<void> _settings() async {
+    final profile = s.profile!;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: card,
+      isScrollControlled: true,
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                title('Your space.', size: 30),
+                const SizedBox(height: 14),
+                body(
+                  'Mode: ${s.online ? 'connected backend' : 'local demo'}\nWeekly goal: ${profile.goal} movement days\nTime zone: ${profile.zone}\nReflections stay private. Crew members see your name, activities and shared progress.',
+                ),
+                const SizedBox(height: 14),
+                body(
+                  s.online
+                      ? 'Access uses a guest token saved in this browser. Clearing browser storage loses access. Don’t use a shared browser for private reflections.'
+                      : 'Local mode stores progress in this browser only. Clearing browser storage removes it. Fictional crew members are for demonstration.',
+                ),
+                const SizedBox(height: 14),
+                body(
+                  'Guided activities are general suggestions, not personalized clinical or professional coaching. Take breaks and skip any movement that hurts.',
+                ),
+                const SizedBox(height: 20),
+                OutlinedButton(
+                  onPressed: s.busy
+                      ? null
+                      : () async {
+                          final yes = await showDialog<bool>(
+                            context: c,
+                            builder: (d) => AlertDialog(
+                              title: const Text('Delete your data?'),
+                              content: Text(
+                                s.online
+                                    ? 'This removes your server profile, activities, reflections and membership. It cannot be undone.'
+                                    : 'This clears your local profile and activities. It cannot be undone.',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(d, false),
+                                  child: const Text('Keep my data'),
+                                ),
+                                TextButton(
+                                  onPressed: () => Navigator.pop(d, true),
+                                  child: const Text('Delete'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (yes == true && c.mounted) {
+                            await attempt(c, () async {
+                              await s.reset();
+                              if (c.mounted) Navigator.pop(c);
+                            });
+                          }
+                        },
+                  child: const Text('Delete my data and start fresh'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class SessionScreen extends StatefulWidget {
+  final AppStore store;
+  final int minutes;
+  const SessionScreen({super.key, required this.store, required this.minutes});
+  @override
+  State<SessionScreen> createState() => _SessionScreenState();
+}
+
+class _SessionScreenState extends State<SessionScreen> {
+  final clock = Stopwatch();
+  late final Timer tick;
+  final id = newId();
+  bool saving = false;
+  @override
+  void initState() {
+    super.initState();
+    clock.start();
+    tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    tick.cancel();
+    clock.stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final elapsed = clock.elapsed.inSeconds;
+    final seconds = math.max(0, widget.minutes * 60 - elapsed);
+    final kind = widget.store.profile!.kind;
+    final ratio = (elapsed / (widget.minutes * 60)).clamp(0.0, 1.0);
+    final stage = ratio < .2
+        ? 'Ease into it'
+        : ratio < .8
+        ? 'Find your comfortable rhythm'
+        : 'Slow down. Breathe out.';
+    final instructions = switch (kind) {
+      'Walk' => [
+        'Start with an easy stroll. Relax your shoulders.',
+        'Walk at a pace where you can comfortably talk.',
+        'Slow to an easy stroll and notice your breathing.',
+      ],
+      'Mobility' => [
+        'Gently roll your shoulders. Move within a comfortable range.',
+        'Alternate gentle shoulder circles, ankle circles and easy standing reaches.',
+        'Let your arms relax and take a few comfortable breaths.',
+      ],
+      _ => [
+        'Walk gently on the spot to warm up.',
+        'Try a few comfortable chair sit-to-stands and wall push-ups. Rest between sets; skip anything uncomfortable.',
+        'Walk slowly, relax your shoulders and breathe.',
+      ],
+    };
+    return Scaffold(
+      body: Container(
+        alignment: Alignment.center,
+        child: SizedBox(
+          width: 440,
+          child: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.all(28),
+              children: [
+                Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'End without saving',
+                      onPressed: saving
+                          ? null
+                          : () async {
+                              clock.stop();
+                              final yes = await showDialog<bool>(
+                                context: context,
+                                builder: (c) => AlertDialog(
+                                  title: const Text('Leave this session?'),
+                                  content: const Text(
+                                    'This session will not be saved.',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(c, false),
+                                      child: const Text('Stay'),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(c, true),
+                                      child: const Text('Leave'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (yes == true && context.mounted) {
+                                Navigator.pop(context, false);
+                              } else {
+                                clock.start();
+                              }
+                            },
+                      icon: const Icon(Icons.close),
+                    ),
+                    const Spacer(),
+                    pill('$kind · ${widget.minutes} MIN'),
+                  ],
+                ),
+                const SizedBox(height: 35),
+                eyebrow('THIS TIME IS YOURS'),
+                const SizedBox(height: 14),
+                title('A little movement.\nA little more you.', size: 36),
+                const SizedBox(height: 30),
+                Center(
+                  child: SizedBox(
+                    width: 250,
+                    height: 250,
+                    child: CustomPaint(
+                      painter: OrbitPainter(ratio),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(kindIcon(kind), color: lime, size: 35),
+                          const SizedBox(height: 15),
+                          Text(
+                            '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
+                            style: const TextStyle(
+                              fontSize: 58,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -2,
+                            ),
+                          ),
+                          Text(
+                            clock.isRunning
+                                ? 'ONE LITTLE MOMENT AT A TIME'
+                                : 'TAKE YOUR TIME',
+                            style: const TextStyle(
+                              color: muted,
+                              fontSize: 9,
+                              letterSpacing: 1.2,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 30),
+                Panel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      pill('NO EQUIPMENT'),
+                      const SizedBox(height: 14),
+                      title(stage, size: 23),
+                      const SizedBox(height: 12),
+                      body(
+                        instructions[ratio < .2
+                            ? 0
+                            : ratio < .8
+                            ? 1
+                            : 2],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 22),
+                Primary(
+                  saving
+                      ? 'Saving your move…'
+                      : elapsed < 60
+                      ? 'Finish after one minute'
+                      : 'Finish & save my move',
+                  icon: Icons.check_rounded,
+                  onTap: saving || elapsed < 60
+                      ? null
+                      : () async {
+                          clock.stop();
+                          setState(() => saving = true);
+                          try {
+                            await widget.store.log(
+                              Activity(
+                                id: id,
+                                clientId: id,
+                                kind: kind,
+                                minutes: math.min(
+                                  180,
+                                  math.max(1, elapsed ~/ 60),
+                                ),
+                                date: dayKey(widget.store.now),
+                                source: 'timer',
+                              ),
+                            );
+                            if (context.mounted) Navigator.pop(context, true);
+                          } catch (e) {
+                            if (context.mounted) message(context, e.toString());
+                          } finally {
+                            if (mounted) setState(() => saving = false);
+                          }
+                        },
+                ),
+                const SizedBox(height: 8),
+                Center(
+                  child: TextButton(
+                    onPressed: saving
+                        ? null
+                        : () => setState(() {
+                            clock.isRunning ? clock.stop() : clock.start();
+                          }),
+                    child: Text(
+                      clock.isRunning
+                          ? 'Pause for a moment'
+                          : 'Resume when you’re ready',
+                    ),
+                  ),
+                ),
+                body(
+                  'Only elapsed whole minutes are saved. Stop if anything hurts; you don’t need to finish the timer.',
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class OrbitPainter extends CustomPainter {
+  final double progress;
+  OrbitPainter(this.progress);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero),
+        radius = math.min(size.width, size.height) / 2 - 9;
+    final bg = Paint()
+      ..color = lime.withValues(alpha: .08)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 9;
+    canvas.drawCircle(center, radius, bg);
+    canvas.drawCircle(
+      center,
+      radius - 15,
+      Paint()
+        ..color = lime.withValues(alpha: .08)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
+    final track = Paint()
+      ..color = lime
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 8;
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius),
+      -math.pi / 2,
+      math.pi * 2 * progress.clamp(0, 1),
+      false,
+      track,
+    );
+    for (var i = 0; i < 12; i++) {
+      final angle = i * math.pi / 6;
+      canvas.drawCircle(
+        center + Offset(math.cos(angle), math.sin(angle)) * (radius - 24),
+        1,
+        Paint()..color = Colors.white24,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(OrbitPainter oldDelegate) =>
+      oldDelegate.progress != progress;
+}

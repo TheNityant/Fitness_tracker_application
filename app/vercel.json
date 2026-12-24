@@ -1,0 +1,10 @@
+{
+  "framework": null,
+  "outputDirectory": "build/web",
+  "rewrites": [{"source": "/((?!assets/|icons/|canvaskit/|.*\\.).*)", "destination": "/index.html"}],
+  "headers": [
+    {"source": "/index.html", "headers": [{"key": "Cache-Control", "value": "no-cache"}]},
+    {"source": "/flutter_bootstrap.js", "headers": [{"key": "Cache-Control", "value": "no-cache"}]},
+    {"source": "/(.*)", "headers": [{"key": "X-Content-Type-Options", "value": "nosniff"}, {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"}]}
+  ]
+}

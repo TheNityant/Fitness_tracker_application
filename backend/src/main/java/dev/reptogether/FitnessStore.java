@@ -1,0 +1,119 @@
+package dev.reptogether;
+
+import org.springframework.stereotype.Service;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import static org.springframework.http.HttpStatus.*;
+import java.time.*;
+import java.util.*;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+
+@Service
+public class FitnessStore {
+  private final JdbcTemplate db;
+  private final Clock clock;
+  private static final Set<String> KINDS = Set.of("Walk", "Mobility", "Strength");
+  public FitnessStore(JdbcTemplate db, Clock clock) { this.db = db; this.clock = clock; }
+  private String uuid() { return UUID.randomUUID().toString(); }
+  private static ResponseStatusException bad(String text) { return new ResponseStatusException(BAD_REQUEST, text); }
+  private String hash(String token) {
+    try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8))); }
+    catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+  }
+  Map<String,Object> user(String authorization) {
+    if (authorization == null || !authorization.startsWith("Bearer ") || authorization.length() > 160)
+      throw new ResponseStatusException(UNAUTHORIZED, "Your guest session is missing. Start a new session.");
+    var rows = db.queryForList("SELECT id,name,goal,minutes,kind,zone FROM profiles WHERE token_hash=?", hash(authorization.substring(7)));
+    if (rows.isEmpty()) throw new ResponseStatusException(UNAUTHORIZED, "Guest session expired or unknown.");
+    return rows.getFirst();
+  }
+  private ZoneId zone(String value) {
+    try { return ZoneId.of(value); } catch (DateTimeException e) { throw bad("Choose a valid IANA time zone."); }
+  }
+  private void validate(FitnessController.Profile p) {
+    if (!KINDS.contains(p.kind())) throw bad("Choose Walk, Mobility or Strength.");
+    zone(p.zone());
+  }
+  @Transactional
+  public Map<String,Object> guest(FitnessController.Profile p) {
+    validate(p); String id=uuid(), token=uuid()+uuid();
+    db.update("INSERT INTO profiles(id,token_hash,name,goal,minutes,kind,zone,created_at) VALUES(?,?,?,?,?,?,?,?)",
+      id,hash(token),p.name().strip(),p.goal(),p.minutes(),p.kind(),p.zone(),clock.instant().toString());
+    db.update("INSERT INTO memberships(profile_id,crew_id) VALUES(?,NULL)",id);
+    return Map.of("token",token,"profile",Map.of("id",id,"name",p.name().strip(),"goal",p.goal(),"minutes",p.minutes(),"kind",p.kind(),"zone",p.zone()));
+  }
+  public Map<String,Object> profile(String auth, FitnessController.Profile p) {
+    validate(p); String id=user(auth).get("id").toString();
+    db.update("UPDATE profiles SET name=?,goal=?,minutes=?,kind=?,zone=? WHERE id=?",p.name().strip(),p.goal(),p.minutes(),p.kind(),p.zone(),id);
+    return user(auth);
+  }
+  public List<Map<String,Object>> history(String auth) {
+    return db.queryForList("SELECT id,client_id,kind,minutes,local_date,reflection,source FROM activities WHERE profile_id=? ORDER BY local_date DESC,created_at DESC",user(auth).get("id"));
+  }
+  public Map<String,Object> log(String auth, FitnessController.Activity a) {
+    var u=user(auth); String id=u.get("id").toString();
+    if (!KINDS.contains(a.kind()) || !Set.of("manual","timer").contains(a.source())) throw bad("Invalid activity type or source.");
+    LocalDate day;
+    try { day=LocalDate.parse(a.localDate()); } catch (DateTimeException e) { throw bad("Invalid activity date."); }
+    LocalDate today=LocalDate.now(clock.withZone(zone(u.get("zone").toString())));
+    if(day.isAfter(today)||day.isBefore(today.minusDays(365))) throw bad("Choose a date within the last year, through today.");
+    try {
+      db.update("INSERT INTO activities(id,profile_id,client_id,kind,minutes,local_date,reflection,source,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+        uuid(),id,a.clientId(),a.kind(),a.minutes(),a.localDate(),a.reflection(),a.source(),clock.instant().toString());
+    } catch (DuplicateKeyException ignored) { /* Retrying a committed request must not create a second completion. */ }
+    return db.queryForMap("SELECT id,client_id,kind,minutes,local_date,reflection,source FROM activities WHERE profile_id=? AND client_id=?",id,a.clientId());
+  }
+  public void reflect(String auth,String id,String text) {
+    if(db.update("UPDATE activities SET reflection=? WHERE id=? AND profile_id=?",text,id,user(auth).get("id"))==0)
+      throw new ResponseStatusException(NOT_FOUND,"Activity not found.");
+  }
+  public void delete(String auth,String id) {
+    if(db.update("DELETE FROM activities WHERE id=? AND profile_id=?",id,user(auth).get("id"))==0)
+      throw new ResponseStatusException(NOT_FOUND,"Activity not found.");
+  }
+  private String membership(String profileId) {
+    return db.queryForObject("SELECT crew_id FROM memberships WHERE profile_id=?",String.class,profileId);
+  }
+  @Transactional
+  public Map<String,Object> createCrew(String auth,String name) {
+    var u=user(auth);String id=uuid(),code=uuid().replace("-", "").substring(0,12).toUpperCase(Locale.ROOT);
+    db.update("INSERT INTO crews(id,name,invite_code,zone) VALUES(?,?,?,?)",id,name.strip(),code,u.get("zone"));
+    db.update("UPDATE memberships SET crew_id=? WHERE profile_id=?",id,u.get("id"));
+    return crew(auth);
+  }
+  public Map<String,Object> join(String auth,String code) {
+    var u=user(auth);var rows=db.queryForList("SELECT id FROM crews WHERE invite_code=?",code.toUpperCase(Locale.ROOT).strip());
+    if(rows.isEmpty()) throw new ResponseStatusException(NOT_FOUND,"Invite code not found.");
+    db.update("UPDATE memberships SET crew_id=? WHERE profile_id=?",rows.getFirst().get("id"),u.get("id"));
+    return crew(auth);
+  }
+  public void leave(String auth) { db.update("UPDATE memberships SET crew_id=NULL WHERE profile_id=?",user(auth).get("id")); }
+  public Map<String,Object> crew(String auth) {
+    var u=user(auth);String id=membership(u.get("id").toString());if(id==null)return Map.of();
+    var c=db.queryForMap("SELECT id,name,invite_code,zone FROM crews WHERE id=?",id);
+    LocalDate today=LocalDate.now(clock.withZone(zone(c.get("zone").toString())));
+    var members=db.queryForList("SELECT p.id,p.name,p.goal FROM profiles p JOIN memberships m ON m.profile_id=p.id WHERE m.crew_id=? ORDER BY p.created_at",id);
+    int total=0,target=0;
+    for(var m:members){
+      var dates=db.queryForList("SELECT local_date FROM activities WHERE profile_id=?",String.class,m.get("id")).stream().map(LocalDate::parse).toList();
+      int goal=((Number)m.get("goal")).intValue();int credit=Progress.weeklyCredit(dates,today,goal);
+      m.put("credit",credit);total+=credit;target+=goal;
+    }
+    // Reflections deliberately never appear in the crew feed.
+    var feed=db.queryForList("SELECT a.id,p.name,a.kind,a.minutes,a.local_date,(SELECT COUNT(*) FROM cheers c WHERE c.activity_id=a.id) AS cheers FROM activities a JOIN profiles p ON a.profile_id=p.id JOIN memberships m ON m.profile_id=p.id WHERE m.crew_id=? ORDER BY a.created_at DESC LIMIT 30",id);
+    var cheered=db.queryForList("SELECT c.activity_id FROM cheers c JOIN activities a ON a.id=c.activity_id JOIN memberships m ON m.profile_id=a.profile_id WHERE c.profile_id=? AND m.crew_id=?",String.class,u.get("id"),id);
+    for(var f:feed)f.put("cheered",cheered.contains(f.get("id").toString()));
+    c.put("members",members);c.put("feed",feed);c.put("credit",total);c.put("target",target);c.put("week_start",Progress.weekStart(today).toString());return c;
+  }
+  public void cheer(String auth,String activityId) {
+    var u=user(auth);String crewId=membership(u.get("id").toString());
+    if(crewId==null)throw new ResponseStatusException(FORBIDDEN,"Join a crew first.");
+    Integer count=db.queryForObject("SELECT COUNT(*) FROM activities a JOIN memberships m ON m.profile_id=a.profile_id WHERE a.id=? AND m.crew_id=?",Integer.class,activityId,crewId);
+    if(count==null||count==0)throw new ResponseStatusException(NOT_FOUND,"Crew activity not found.");
+    try{db.update("INSERT INTO cheers(profile_id,activity_id) VALUES(?,?)",u.get("id"),activityId);}catch(DuplicateKeyException ignored){}
+  }
+  @Transactional public void erase(String auth) { db.update("DELETE FROM profiles WHERE id=?",user(auth).get("id")); }
+}

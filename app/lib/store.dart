@@ -1,0 +1,190 @@
+import 'dart:convert';
+import 'dart:math';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'api.dart';
+import 'model.dart';
+import 'package:timezone/timezone.dart' as tz;
+
+class AppStore extends ChangeNotifier {
+  final FitnessApi api;
+  final SharedPreferences prefs;
+  Profile? profile;
+  List<Activity> activities = [];
+  Map<String, dynamic> crew = {};
+  bool busy = false;
+  String? error;
+  AppStore(this.prefs, this.api);
+  String get prefix => api.enabled ? 'rep_api_${api.base}_' : 'rep_local_';
+  bool get online => api.enabled;
+  DateTime get now =>
+      tz.TZDateTime.now(tz.getLocation(profile?.zone ?? 'Asia/Kolkata'));
+  ProgressStats get stats => ProgressStats(activities, now);
+  int get credit => min(stats.weeklyDays, profile?.goal ?? 3);
+  Future<void> init() async {
+    try {
+      final raw = prefs.getString('${prefix}profile');
+      if (raw != null) {
+        profile = Profile.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      }
+      final logs = prefs.getString('${prefix}activities');
+      if (logs != null) {
+        activities = (jsonDecode(logs) as List)
+            .map((a) => Activity.fromJson(Map<String, dynamic>.from(a as Map)))
+            .toList();
+      }
+      api.token = prefs.getString('${prefix}token');
+      if (online && api.token != null) await refresh();
+      if (online && api.token == null) {
+        profile = null;
+        activities = [];
+      }
+    } catch (e) {
+      error = e.toString();
+    }
+    notifyListeners();
+  }
+
+  Future<void> _save() async {
+    if (profile != null) {
+      await prefs.setString('${prefix}profile', jsonEncode(profile!.toJson()));
+    }
+    await prefs.setString(
+      '${prefix}activities',
+      jsonEncode(activities.map((a) => a.toJson()).toList()),
+    );
+  }
+
+  Future<void> guard(Future<void> Function() action) async {
+    if (busy) {
+      throw const ApiFailure('Please wait for the current save to finish.');
+    }
+    busy = true;
+    error = null;
+    notifyListeners();
+    try {
+      await action();
+    } catch (e) {
+      error = e.toString();
+      rethrow;
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> start(Profile p) => guard(() async {
+    if (online) {
+      final j = Map<String, dynamic>.from(
+        await api.request('POST', '/guests', p.toJson()) as Map,
+      );
+      api.token = j['token'] as String;
+      await prefs.setString('${prefix}token', api.token!);
+    }
+    profile = p;
+    await _save();
+  });
+  Future<void> refresh() async {
+    if (!online || api.token == null) return;
+    final p = Profile.fromJson(
+      Map<String, dynamic>.from(await api.request('GET', '/me') as Map),
+    );
+    final logs = (await api.request('GET', '/activities') as List)
+        .map((a) => Activity.fromJson(Map<String, dynamic>.from(a as Map)))
+        .toList();
+    final c = Map<String, dynamic>.from(
+      await api.request('GET', '/crew') as Map,
+    );
+    profile = p;
+    activities = logs;
+    crew = c;
+    error = null;
+    await _save();
+    notifyListeners();
+  }
+
+  Future<void> log(Activity a) => guard(() async {
+    Activity saved = a;
+    if (online) {
+      saved = Activity.fromJson(
+        Map<String, dynamic>.from(
+          await api.request('POST', '/activities', a.request()) as Map,
+        ),
+      );
+    }
+    if (!activities.any((x) => x.clientId == saved.clientId)) {
+      activities.insert(0, saved);
+    }
+    await _save();
+    if (online) {
+      try {
+        crew = Map<String, dynamic>.from(
+          await api.request('GET', '/crew') as Map,
+        );
+      } catch (_) {
+        error = 'Activity saved. Refresh the crew to update shared progress.';
+      }
+    }
+  });
+  Future<void> reflect(Activity a, String text) => guard(() async {
+    if (online) {
+      await api.request('PUT', '/activities/${a.id}/reflection', {
+        'reflection': text,
+      });
+    }
+    activities = activities
+        .map((x) => x.id == a.id ? x.withReflection(text) : x)
+        .toList();
+    await _save();
+  });
+  Future<void> delete(Activity a) => guard(() async {
+    if (online) await api.request('DELETE', '/activities/${a.id}');
+    activities.removeWhere((x) => x.id == a.id);
+    await _save();
+    if (online) {
+      try {
+        crew = Map<String, dynamic>.from(
+          await api.request('GET', '/crew') as Map,
+        );
+      } catch (_) {
+        error = 'Removed. Refresh crew progress.';
+      }
+    }
+  });
+  Future<void> crewAction(String action, String value) => guard(() async {
+    if (!online) {
+      throw const ApiFailure(
+        'Real crew sharing needs API mode. This is a local demo.',
+      );
+    }
+    crew = Map<String, dynamic>.from(
+      await api.request('POST', action == 'join' ? '/crew/join' : '/crew', {
+            action == 'join' ? 'code' : 'name': value,
+          })
+          as Map,
+    );
+  });
+  Future<void> cheer(String id) => guard(() async {
+    await api.request('POST', '/crew/cheers/$id');
+    crew = Map<String, dynamic>.from(await api.request('GET', '/crew') as Map);
+  });
+  Future<void> leave() => guard(() async {
+    await api.request('DELETE', '/crew');
+    crew = {};
+  });
+  Future<void> reset() => guard(() async {
+    if (online && api.token != null) await api.request('DELETE', '/me');
+    for (final key in ['profile', 'activities', 'token']) {
+      await prefs.remove('$prefix$key');
+    }
+    profile = null;
+    activities = [];
+    crew = {};
+    api.token = null;
+  });
+  @override
+  void dispose() {
+    api.close();
+    super.dispose();
+  }
+}

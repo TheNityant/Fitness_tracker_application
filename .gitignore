@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+**/.dart_tool/
+**/build/
+**/target/
+**/.idea/
+**/.vscode/
+**/local.properties
+**/data/
+*.log
+.DS_Store

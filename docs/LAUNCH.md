@@ -2,11 +2,40 @@
 
 ## 1. Local acceptance before cloud work
 
+From the existing Fitness_tracker_application checkout on Windows:
+
+```powershell
+git switch main
+git pull --ff-only origin main
+cd app
+flutter pub get
+flutter run -d edge --web-port 5300
+```
+
+For the connected preview, stop Flutter, run `.\mvnw.cmd spring-boot:run` from the backend directory in another terminal (JDK 21), then use this command from `app`:
+
+```powershell
+flutter run -d edge --web-port 5300 --dart-define=API_BASE_URL=http://localhost:8080/api
+```
+
+Use Edge because the supplied Windows doctor output already detects it. For release-mode local review add `--release` to that run command. Localhost and HTTPS support microphone access; an ordinary LAN HTTP address does not. Keep the same localhost port/origin when checking saved browser state.
+
 Run the commands in the README. Test local mode, then API mode with the backend running. Test two guests in separate browser profiles. Add a 10,000-character synthetic reflection, reload, edit and delete it. Verify error recovery with the server stopped. Do not use the old Habit Tracker database to test.
 
 ## 2. Choose AWS services
 
-The backend is a Java 21 container, so container-capable AWS compute is appropriate. Confirm account access, region, CPU/RAM, networking and monthly cost before creating resources. Amplify's bundled managed backend does not automatically include hosting an arbitrary Spring Boot server.
+The backend is a Java 21 container, so container-capable AWS compute is appropriate. For a new AWS account, evaluate **ECS Express Mode + RDS PostgreSQL**, rather than App Runner. AWS closed App Runner to new customers; its existing customers can continue. Express Mode provisions Fargate, a load balancer and supporting resources; it is not a free backend/database bundle. Check the underlying resource costs before choosing it.
+
+A concrete AWS sequence:
+
+1. Create a separate PostgreSQL database for this app in RDS; keep public access off. Configure backups, credentials and TLS. Allow port 5432 only from the API task security group.
+2. Build `backend/Dockerfile` with the backend directory as Docker context, tag with the tested Git SHA and push to a private ECR repository. The Dockerfile runs Maven tests during its build.
+3. Create an ECS Express Mode service using that image, execution/infrastructure roles and container port 8080. Configure its task networking to reach RDS. Ensure outbound HTTPS works for Gemini/OpenRouter; private subnets need suitable egress, which can add cost.
+4. Supply the server environment listed below using secret references for credentials. Use PostgreSQL, not the container's default H2 file: container replacement can lose that local file.
+5. Set the service health-check path to `/api/health`, wait for healthy tasks and verify its HTTPS API endpoint. This health endpoint is a liveness check, not a database-readiness guarantee.
+6. Build/deploy the Flutter frontend with that HTTPS endpoint plus `/api`, set exact Vercel origins in `ALLOWED_ORIGINS`, then repeat the two-guest acceptance flow. Verify persistence after replacing/restarting the API container.
+
+No AWS resources have been created by this runbook. Confirm account access, region, CPU/RAM, networking and monthly cost before creating resources. Amplify's bundled managed backend does not automatically include hosting an arbitrary Spring Boot server.
 
 For Amplify managed PostgreSQL, first prove JDBC connectivity with TLS, AWS token acquisition, token renewal and connection-pool turnover in a disposable environment. AWS documents a token window and maximum connection lifetime; a fixed password in an environment variable is not a complete solution. Direct SQL connections bypass end-user row policies, so this API enforces ownership. Do not expose database IAM credentials to Flutter.
 
@@ -25,26 +54,54 @@ The API already has bounded per-instance limits controlled by `GUESTS_PER_HOUR` 
 
 ## 4. Build Flutter for the public API
 
+Flutter's `flutter run -d edge` window is a development server. Deployment uses the static release files produced by `flutter build web`; no Node.js frontend rewrite is needed. Node.js is used below only for the small packaging helper and Vercel CLI.
+
+From `app`, with Flutter 3.41.5 and a current Node.js LTS installation:
+
 ```powershell
-cd app
 flutter pub get
 flutter analyze
 flutter test
-flutter build web --release --no-web-resources-cdn --dart-define=API_BASE_URL=https://YOUR_API_DOMAIN/api
+$apiUrl="https://YOUR_API_DOMAIN/api"
+node tool/prepare-web-release.cjs validate-api $apiUrl
+flutter build web --release --no-web-resources-cdn --dart-define="API_BASE_URL=$apiUrl"
+node tool/prepare-web-release.cjs package
 ```
 
-The endpoint is public build configuration, never a secret. Upload the contents of `build/web`; Flutter's Chrome/Edge development window is not itself a deployment.
+Check each command succeeds before continuing. The validator requires HTTPS and a path of exactly `/api`, without a trailing slash or query. A public website cannot use your computer's `localhost:8080` as its shared backend. Never put provider or database credentials in a dart-define: all browser configuration is public. Changing a Vercel runtime environment variable does not modify an already compiled Flutter API URL; rebuild it.
 
-## 5. Vercel
+For an offline preview, omit the dart-define in the build command, then run the packaging step. Local-only activity remains available, while real shared crews and AI need a reachable backend.
 
-The simplest path is to build locally or in CI and deploy the generated static directory. The repository's `app/vercel.json` is for a project whose root is `app` and whose output is `build/web`. Vercel does not necessarily have Flutter installed in its default build image.
+To review the actual release locally, serve the folder rather than double-clicking index.html:
 
-Two supported strategies:
+```powershell
+python -m http.server 5300 --directory build/web
+```
 
-1. Build with the pinned SDK in CI; download the `reptogether-web` artifact and deploy that static folder with Vercel CLI. When deploying the folder directly, add a static config with `outputDirectory` set to `.` and no build command; do not copy the app-root config unchanged.
-2. Configure a Vercel build that explicitly installs/pins Flutter 3.41.5 before running pub get and build, then sets the output to `build/web`. Test the complete clean build, not an existing local build directory.
+Open http://localhost:5300. Stop any Flutter server using that port first. A connected build still needs its configured API running and CORS allowing this origin.
 
-Use SPA route fallback, no-cache for index/bootstrap, correct asset MIME types, HTTPS and font availability. A `vercel.app` URL is sufficient; buying a custom domain is unnecessary for the assignment. The app's crew invite uses a `?crew=CODE` query parameter, which must survive the host rewrite.
+## 5. Vercel preview deployment
+
+Use **one dedicated Vercel project for the compiled static folder**. The packaging step writes `build/web/vercel.json` with output directory `.`, empty install/build commands, SPA fallback, revalidation headers and basic security headers. It preserves the source configuration in `app/vercel.json`, which instead refers to the app-root output `build/web`. Do not interchange those two configurations. The preview uses revalidation for all files so fixed-name JavaScript, including voice.js, does not stay stale after updates; more aggressive caching needs versioned asset names.
+
+From `app`, after a successful release build and packaging:
+
+```powershell
+npx vercel login
+npx vercel deploy build/web
+```
+
+During setup, choose the intended account/project, **Other** framework and the supplied static configuration; do not configure a Flutter source build in this static-folder project. Subsequent deploys should link to the same project. Vercel may treat the first deployment of a new project as production; it is still the app's review preview. Do not add `--prod` for later review deployments unless you intend to move the production alias. Do not use `--prebuilt`: this is a Flutter output folder, not Vercel's `.vercel/output` format.
+
+The generated `vercel.app` URL is sufficient for the assignment. Ensure deployment protection allows the recruiter to open the link without signing in. Public HTTPS supports microphone permission; permission and provider access still need a real-browser test. No Vercel login or deployment has been performed for you.
+
+### Build in GitHub Actions instead
+
+The **Verify app and API** workflow pins Flutter 3.41.5. On push it uses the public repository variable `API_BASE_URL` when configured; without it, the release is offline. For a specific connected release, open Actions → Verify app and API → Run workflow, choose `main`, and enter the public HTTPS API URL in `api_base_url`. Blank input falls back to the repository variable, or offline if neither is set. This input is public build configuration, not a place for secrets.
+
+Only use an artifact from an entirely successful run. Download and extract `reptogether-web`: the static Vercel config is already included. Open a terminal in the extracted directory containing index.html and run `npx vercel deploy .`. The separate `reptogether-design-review` artifact contains actual Flutter test captures for review; it is not a substitute for a browser/device pass. The workflow builds and packages; it does not deploy to Vercel or create AWS resources.
+
+Keep a stable frontend origin for the final demonstration. Guest access is browser-local and origin-specific; opening a different preview hostname does not carry that guest identity across. Add each intended frontend origin exactly to backend `ALLOWED_ORIGINS` and restart/redeploy the API. Crew invitation query strings (`?crew=CODE`) must survive routing.
 
 ## 6. Final public check
 
@@ -55,3 +112,13 @@ Open the public URL in an incognito browser. Complete onboarding without login. 
 Keep the previous frontend deployment and backend image available. Revert code by redeploying the previous tested version; handle database changes using forward migrations/restores based on a documented backup. Never blindly roll back a database while newer code still writes to it.
 
 Create the source ZIP from the same release commit as the public app. Add README, the ≤3-minute demo, a one-page user/decisions/next-improvements note and actual AI notes. Share the requested folder as Viewer and check all links from a signed-out session before the guide's deadline.
+
+## Official deployment references (checked 25 December 2026)
+
+- Flutter release bundle and local release serving: https://docs.flutter.dev/deployment/web
+- Flutter browser development: https://docs.flutter.dev/platform-integration/web/building
+- Vercel CLI deployment: https://vercel.com/docs/cli/deploying-from-cli
+- Vercel static configuration: https://vercel.com/docs/project-configuration/vercel-json
+- Vercel build/output configuration: https://vercel.com/docs/builds/configure-a-build
+- AWS App Runner availability: https://docs.aws.amazon.com/apprunner/latest/dg/apprunner-availability-change.html
+- AWS ECS Express Mode and underlying charges: https://docs.aws.amazon.com/AmazonECS/latest/developerguide/express-service-overview.html

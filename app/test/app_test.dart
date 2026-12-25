@@ -82,6 +82,35 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     s.dispose();
   });
+  testWidgets('large custom duration totals fit Progress on a narrow phone', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final s = await store();
+    await s.start(const Profile(name: 'Nityant'));
+    for (var i = 0; i < 2; i++) {
+      await s.log(
+        Activity(
+          id: 'large$i',
+          clientId: 'large$i',
+          kind: 'Walk',
+          minutes: 2147483647,
+          date: dayKey(s.now),
+        ),
+      );
+    }
+    await tester.pumpWidget(RepTogetherApp(store: s, useFonts: false));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Progress'));
+    await tester.pumpAndSettle();
+    expect(find.text('4294967294'), findsOneWidget);
+    expect(tester.takeException(), null);
+    await tester.pumpWidget(const SizedBox());
+    s.dispose();
+  });
   testWidgets('320px crew and long reflection editor remain usable', (
     tester,
   ) async {

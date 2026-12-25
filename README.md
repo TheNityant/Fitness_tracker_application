@@ -6,7 +6,14 @@ The challenge explicitly requires **mobile layout only, including on a laptop**.
 
 ## Run immediately on Windows
 
-Use Flutter **3.41.5** (Dart 3.11). From the repository root:
+Use Flutter **3.41.5** (Dart 3.11). Update your existing fitness checkout first:
+
+```powershell
+git switch main
+git pull --ff-only origin main
+```
+
+From the repository root:
 
 ```powershell
 cd app
@@ -58,6 +65,8 @@ flutter build web --release --no-web-resources-cdn
 cd ../backend
 .\mvnw.cmd verify
 ```
+
+For the step-by-step public API build, static Vercel preview commands and AWS backend sequence, see [the launch runbook](docs/LAUNCH.md). The CI workflow can compile a connected release using its `api_base_url` manual input or public `API_BASE_URL` repository variable. Without either, the artifact is offline. It now includes a folder-specific static Vercel configuration; only deploy an artifact from a successful run.
 
 Release web files are in `app/build/web`. Serve the folder over HTTP, rather than double-clicking index.html. For connected release builds add `--dart-define=API_BASE_URL=https://YOUR_API_DOMAIN/api`. Do not place secrets in a dart-define: browser builds expose their configuration.
 

@@ -4,7 +4,11 @@ COPY pom.xml .
 COPY src src
 RUN mvn -B verify
 
+FROM amazon/aws-cli:2.44.4 AS awscli
+
 FROM eclipse-temurin:21-jre
+COPY --from=awscli /usr/local/aws-cli /usr/local/aws-cli
+ENV PATH="/usr/local/aws-cli/v2/current/bin:${PATH}" AWS_CLI_AUTO_PROMPT=off
 COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:1.1.0 /lambda-adapter /opt/extensions/lambda-adapter
 WORKDIR /app
 COPY --from=build /app/target/reptogether-1.0.0.jar app.jar

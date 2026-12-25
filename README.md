@@ -218,3 +218,5 @@ Nebius references: https://docs.tokenfactory.nebius.com/quickstart and https://g
 Use [LAMBDA.md](docs/LAMBDA.md) for first-time setup. It preserves the Java backend and Flutter frontend; Lambda uses the separate Dockerfile.lambda/profile, while Supabase supplies a private PostgreSQL schema. It needs packaging, connection settings, migrations and account configuration—not a complete business-logic rewrite, and not zero changes. No cloud resources have been created.
 
 The new `/api/ready` endpoint checks database/schema access; `/api/health` remains process liveness. Lambda disables per-cold-start migrations. Apply migrations with the verified JAR's `--migrate-only` mode before switching code, then apply `infra/supabase-private.sql`. Do not use the Habit Tracker database. For this bounded preview use Supabase's Session pooler (5432); do not silently substitute transaction pooling.
+
+All-AWS deployment: see [Amplify + Lambda guide](docs/AMPLIFY.md). This supersedes the Supabase/Vercel route when using the Amplify database.

@@ -1,0 +1,14 @@
+{
+  "name": "reptogether",
+  "deploy": {
+    "install": "bash tool/amplify-install.sh",
+    "build": "bash tool/amplify-build.sh",
+    "output_directory": "app/build/web"
+  },
+  "backend": {},
+  "env": {
+    "preview": {},
+    "production": {}
+  },
+  "spa_fallback": "/index.html"
+}

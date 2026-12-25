@@ -1,0 +1,76 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: RepTogether Java API on Lambda; PostgreSQL connection uses the selected database profile.
+Parameters:
+  ApiImageUri:
+    Type: String
+    Description: Same-Region private ECR image URI pinned to sha256 digest.
+    AllowedPattern: '[0-9]{12}\.dkr\.ecr\.[a-z0-9-]+\.amazonaws\.com/.+@sha256:[a-f0-9]{64}'
+  AmplifyBranchArn:
+    Type: String
+    Description: Exact production Amplify backend branch ARN.
+  DatabaseJdbcUrl:
+    Type: String
+    Description: JDBC URL from Amplify connection host, port and database; no credentials or query.
+    AllowedPattern: 'jdbc:postgresql://[A-Za-z0-9.-]+:[0-9]+/[A-Za-z0-9_-]+'
+  BackendSecretArn:
+    Type: String
+    Description: Secrets Manager JSON containing NEBIUS_API_KEY.
+    AllowedPattern: 'arn:aws:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:.+'
+  FrontendOrigin:
+    Type: String
+    Description: Exact frontend HTTPS origin, no trailing slash.
+    AllowedPattern: 'https://[A-Za-z0-9.-]+(:[0-9]+)?'
+  GeminiVoiceSecretArn:
+    Type: String
+    Default: ''
+    Description: Optional separate JSON secret containing GEMINI_API_KEY for the existing voice transport.
+  MemoryMb:
+    Type: Number
+    Default: 1024
+    MinValue: 512
+    MaxValue: 3072
+Conditions:
+  VoiceEnabled: !Not [!Equals [!Ref GeminiVoiceSecretArn, '']]
+Resources:
+  Api:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      ImageUri: !Ref ApiImageUri
+      Architectures: [x86_64]
+      MemorySize: !Ref MemoryMb
+      Timeout: 60
+      ReservedConcurrentExecutions: 2
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - Statement:
+            - Effect: Allow
+              Action: [amplifygen3:Connect, amplifygen3:GetBranch]
+              Resource: !Ref AmplifyBranchArn
+            - Effect: Allow
+              Action: signin:CreateOAuth2Token
+              Resource: '*' 
+      FunctionUrlConfig:
+        AuthType: NONE
+        InvokeMode: BUFFERED
+      Environment:
+        Variables:
+          SPRING_PROFILES_ACTIVE: amplify
+          DB_SCHEMA: fitness
+          DB_URL: !Ref DatabaseJdbcUrl
+          AMPLIFY_BACKEND_BRANCH_ARN: !Ref AmplifyBranchArn
+          NEBIUS_API_KEY: !Sub '{{resolve:secretsmanager:${BackendSecretArn}:SecretString:NEBIUS_API_KEY}}'
+          NEBIUS_MODEL: nvidia/Nemotron-3_5-Lightning
+          ALLOWED_ORIGINS: !Ref FrontendOrigin
+          GEMINI_API_KEY: !If [VoiceEnabled, !Sub '{{resolve:secretsmanager:${GeminiVoiceSecretArn}:SecretString:GEMINI_API_KEY}}', '']
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${Api}'
+      RetentionInDays: 7
+Outputs:
+  FunctionName:
+    Value: !Ref Api
+  ApiBaseUrl:
+    Value: !Sub '${ApiUrl.FunctionUrl}api'

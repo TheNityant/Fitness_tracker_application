@@ -10,3 +10,7 @@
 **/data/
 *.log
 .DS_Store
+
+.flutter-sdk/
+.secrets/
+amplify.local.json

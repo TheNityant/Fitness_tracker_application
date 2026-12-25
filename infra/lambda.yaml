@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: RepTogether Java API on Lambda; PostgreSQL is external (Supabase).
+Description: RepTogether Java API on Lambda; PostgreSQL connection uses the selected database profile.
 Parameters:
   ApiImageUri:
     Type: String
@@ -12,7 +12,7 @@ Parameters:
     AllowedPattern: 'arn:aws:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:.+'
   FrontendOrigin:
     Type: String
-    Description: Exact Vercel HTTPS origin, no trailing slash.
+    Description: Exact frontend HTTPS origin, no trailing slash.
     AllowedPattern: 'https://[A-Za-z0-9.-]+(:[0-9]+)?'
   GeminiVoiceSecretArn:
     Type: String

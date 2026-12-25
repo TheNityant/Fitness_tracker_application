@@ -40,6 +40,7 @@ jobs:
       - run: flutter analyze
       - run: node --test test/voice_protocol_test.cjs test/web_release_test.cjs
       - run: node --test ../tool/deployment.test.cjs
+      - run: bash -n ../tool/amplify-install.sh ../tool/amplify-build.sh ../tool/amplify-release.sh
       - run: node tool/prepare-web-release.cjs validate-api "$API_BASE_URL"
       - run: flutter test
       - run: flutter build web --release --no-web-resources-cdn --dart-define="API_BASE_URL=$API_BASE_URL"
@@ -84,7 +85,9 @@ jobs:
       - uses: aws-actions/setup-sam@v2
         with:
           use-installer: true
-      - run: sam validate --lint --region ap-south-1 --template-file infra/lambda.yaml
+      - run: |
+          sam validate --lint --region ap-southeast-2 --template-file infra/lambda.yaml
+          sam validate --lint --region ap-southeast-2 --template-file infra/lambda-amplify.yaml
       - name: Create an isolated database for Lambda-profile acceptance
         env:
           PGPASSWORD: ci_only_password
@@ -102,6 +105,7 @@ jobs:
         run: |
           psql --host localhost --username fitness --dbname reptogether_lambda_test --set ON_ERROR_STOP=1 --file infra/supabase-private.sql
           docker build --file backend/Dockerfile.lambda --tag reptogether-lambda-check backend
+          docker run --rm --entrypoint aws reptogether-lambda-check --version
       - name: Check the packaged Lambda-profile API against PostgreSQL
         run: |
           docker run --detach --rm --network host --name reptogether-lambda-check -e DB_URL=jdbc:postgresql://localhost:5432/reptogether_lambda_test -e DB_USER=fitness -e DB_PASSWORD=ci_only_password -e DB_SSL_MODE=disable reptogether-lambda-check
@@ -171,7 +175,7 @@ jobs:
           name: reptogether-api-jar
           path: release-api
       - name: Apply migrations once through the session connection
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && vars.AWS_DATABASE_PROVIDER != 'amplify'
         env:
           DB_URL: ${{ secrets.MIGRATION_DB_URL }}
           DB_USER: ${{ secrets.MIGRATION_DB_USER }}
@@ -183,6 +187,13 @@ jobs:
           test -n "$DB_URL" && test -n "$DB_USER" && test -n "$DB_PASSWORD"
           java -jar release-api/reptogether-1.0.0.jar --migrate-only
           PGPASSWORD="$DB_PASSWORD" psql "${DB_URL#jdbc:}" --username "$DB_USER" --set ON_ERROR_STOP=1 --file infra/supabase-private.sql
+      - name: Apply Amplify migrations with temporary IAM database credentials
+        if: github.event_name == 'push' && vars.AWS_DATABASE_PROVIDER == 'amplify'
+        env:
+          SPRING_PROFILES_ACTIVE: amplify
+          DB_URL: ${{ vars.AMPLIFY_DATABASE_JDBC_URL }}
+          AMPLIFY_BACKEND_BRANCH_ARN: ${{ vars.AMPLIFY_BACKEND_BRANCH_ARN }}
+        run: java -jar release-api/reptogether-1.0.0.jar --migrate-only
       - name: Update Lambda code and wait for successful activation
         if: github.event_name == 'push'
         run: |

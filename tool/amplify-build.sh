@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source tool/ensure-unzip.sh
 SDK_DIR="$PWD/.flutter-sdk"
 node app/tool/prepare-web-release.cjs validate-api "${API_BASE_URL:-}"
 cd app

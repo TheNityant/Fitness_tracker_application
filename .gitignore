@@ -14,3 +14,6 @@
 .flutter-sdk/
 .secrets/
 amplify.local.json
+
+.build-tools/
+**/__pycache__/

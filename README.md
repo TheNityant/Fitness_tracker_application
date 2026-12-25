@@ -193,3 +193,9 @@ Official references checked 25 December 2026:
 - https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b/apireference
 - https://docs.nvidia.com/nim/vision-language-models/1.3.0/examples/llama-nemotron-nano/api.html
 - https://www.assemblyai.com/docs/faq/do-you-offer-voice-to-voice-or-text-to-speech-tts
+
+## Automatic deployment and frontend review
+
+The workflow can deploy from `main` after both test jobs pass: API image → existing AWS ECS Express service → health/CORS check → static Vercel release. Both deployment jobs are disabled until their account setup and enable variables are configured. See [automatic release setup](docs/LAUNCH.md#8-automatic-releases-from-main). Passing CI is not a claim that a public URL exists.
+
+The current screen-by-screen frontend assessment, priorities and public-device acceptance checklist are in [UI_REVIEW.md](docs/UI_REVIEW.md). No major UI rewrite is introduced during deployment setup.

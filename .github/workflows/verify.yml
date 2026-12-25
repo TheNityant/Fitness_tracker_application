@@ -12,6 +12,9 @@ on:
         type: string
 permissions:
   contents: read
+concurrency:
+  group: verify-and-release-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   flutter:
     runs-on: ubuntu-latest
@@ -31,6 +34,7 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: node --test test/voice_protocol_test.cjs test/web_release_test.cjs
+      - run: node --test ../tool/deployment.test.cjs
       - run: node tool/prepare-web-release.cjs validate-api "$API_BASE_URL"
       - run: flutter test
       - run: flutter build web --release --no-web-resources-cdn --dart-define="API_BASE_URL=$API_BASE_URL"
@@ -71,3 +75,83 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
       - run: mvn -B -f backend/pom.xml verify
+  deploy_api:
+    needs: [flutter, backend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_AWS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+      ECS_SERVICE_ARN: ${{ vars.ECS_SERVICE_ARN }}
+      API_BASE_URL: ${{ vars.API_BASE_URL }}
+      FRONTEND_ORIGIN: ${{ vars.FRONTEND_ORIGIN }}
+      AWS_PAGER: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Install the pinned AWS CLI with Express deployment monitoring
+        run: |
+          curl --fail --silent --show-error --location https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.44.4.zip --output "$RUNNER_TEMP/awscliv2.zip"
+          unzip -q "$RUNNER_TEMP/awscliv2.zip" -d "$RUNNER_TEMP/awscli"
+          sudo "$RUNNER_TEMP/awscli/aws/install" --update
+          aws --version
+      - uses: aws-actions/amazon-ecr-login@v2
+        id: ecr
+      - name: Build and publish the tested API image
+        env:
+          ECR_REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          test -n "$ECR_REPOSITORY"
+          docker build --tag "$ECR_REGISTRY/$ECR_REPOSITORY:$GITHUB_SHA" backend
+          docker push "$ECR_REGISTRY/$ECR_REPOSITORY:$GITHUB_SHA"
+          IMAGE_DIGEST=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$GITHUB_SHA" --query 'imageDetails[0].imageDigest' --output text)
+          echo "RELEASE_IMAGE=$ECR_REGISTRY/$ECR_REPOSITORY@$IMAGE_DIGEST" >> "$GITHUB_ENV"
+      - name: Update only the image and wait for deployment
+        run: |
+          aws ecs describe-express-gateway-service --service-arn "$ECS_SERVICE_ARN" > "$RUNNER_TEMP/express-before.json"
+          node tool/deployment.cjs express-update "$RUNNER_TEMP/express-before.json" "$RELEASE_IMAGE" "$ECS_SERVICE_ARN" "$RUNNER_TEMP/express-update.json"
+          aws ecs update-express-gateway-service --cli-input-json "file://$RUNNER_TEMP/express-update.json" --monitor-resources DEPLOYMENT --monitor-mode TEXT-ONLY > "$RUNNER_TEMP/express-monitor.log"
+          aws ecs describe-express-gateway-service --service-arn "$ECS_SERVICE_ARN" > "$RUNNER_TEMP/express-after.json"
+          node tool/deployment.cjs express-verify "$RUNNER_TEMP/express-after.json" "$RELEASE_IMAGE"
+          node tool/deployment.cjs api
+  deploy_web:
+    needs: [flutter, backend, deploy_api]
+    if: >-
+      always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      vars.DEPLOY_VERCEL_ENABLED == 'true' && needs.flutter.result == 'success' && needs.backend.result == 'success' &&
+      (needs.deploy_api.result == 'success' || (vars.DEPLOY_AWS_ENABLED != 'true' && needs.deploy_api.result == 'skipped'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      API_BASE_URL: ${{ vars.API_BASE_URL }}
+      FRONTEND_ORIGIN: ${{ vars.FRONTEND_ORIGIN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: reptogether-web
+          path: release-web
+      - name: Check public API and exact frontend CORS before publishing
+        run: node tool/deployment.cjs api
+      - name: Deploy the verified static release to the stable Vercel project
+        run: |
+          test -n "$VERCEL_TOKEN" && test -n "$VERCEL_ORG_ID" && test -n "$VERCEL_PROJECT_ID"
+          npx --yes vercel@latest deploy release-web --prod --yes --token "$VERCEL_TOKEN" > "$RUNNER_TEMP/vercel-url.txt"
+          echo "RepTogether deployment URL:" >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/vercel-url.txt" >> "$GITHUB_STEP_SUMMARY"

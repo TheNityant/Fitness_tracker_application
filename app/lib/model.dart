@@ -16,7 +16,7 @@ String newId() {
 }
 
 class Profile {
-  final String name, kind, zone;
+  final String name, kind, zone, photo;
   final int goal, minutes;
   const Profile({
     required this.name,
@@ -24,6 +24,7 @@ class Profile {
     this.goal = 3,
     this.minutes = 10,
     this.zone = 'Asia/Kolkata',
+    this.photo = '',
   });
   factory Profile.fromJson(Map<String, dynamic> j) => Profile(
     name: j['name'] as String,
@@ -31,8 +32,18 @@ class Profile {
     goal: (j['goal'] as num).toInt(),
     minutes: (j['minutes'] as num).toInt(),
     zone: j['zone'] as String,
+    photo: j['photo'] as String? ?? '',
   );
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toJson() => {...request(), 'photo': photo};
+  Profile withPhoto(String value) => Profile(
+    name: name,
+    kind: kind,
+    zone: zone,
+    goal: goal,
+    minutes: minutes,
+    photo: value,
+  );
+  Map<String, dynamic> request() => {
     'name': name,
     'kind': kind,
     'goal': goal,

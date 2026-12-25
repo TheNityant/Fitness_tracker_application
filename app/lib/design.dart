@@ -68,6 +68,40 @@ class Primary extends StatelessWidget {
   );
 }
 
+/// A dismiss action remains visible while a sheet's form scrolls.
+class SheetPage extends StatelessWidget {
+  final String label;
+  final Widget child;
+  const SheetPage({super.key, required this.label, required this.child});
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: MediaQuery.sizeOf(context).height * .92,
+    child: Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 4, 16, 4),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: 'Back to app',
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.arrow_back_rounded),
+              ),
+              Expanded(
+                child: Text(
+                  label,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(child: child),
+      ],
+    ),
+  );
+}
+
 String sentenceLabel(String value) => value.isEmpty
     ? value
     : value[0].toUpperCase() + value.substring(1).toLowerCase();

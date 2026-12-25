@@ -48,3 +48,15 @@ Reference snapshots: Unslop 7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd; Hallmark 0
 - Public hosting, final origin CORS/TLS, provider budgets and operational retention/backups are outside this preview implementation.
 
 Fresh-context finish review on the final captures found no visible overlap in the four supplied 390px views, but identified voice provisioning failure/cancel/replacement state defects. A centralized Dart stop/generation guard and dedicated fake-voice lifecycle tests address these; live-provider behavior is not inferred from those tests. A legacy migration fixture verifies that existing consent/history survives the persona upgrade and cascades on guest deletion.
+
+## User feedback follow-up
+
+- [x] Explicit 12px row gaps for wrapped choices on onboarding, preferences and manual logging.
+- [x] Fixed back action for Settings/preferences without saving; preview guest switch moved under Preview tools.
+- [x] Additional-session copy and duplicate manual-log confirmation; weekly day credit remains distinct-day based.
+- [x] Shared sent/received message bubbles and separate restrained static wallpapers; contextual owner-only message deletion with confirmation.
+- [x] Web profile photo picker, bounded/re-encoded thumbnails, persistence/removal and crew visibility, excluded from AI.
+- [x] Crew-owner deletion and transfer with a forward migration for existing crews.
+- [x] NVIDIA-compatible text configuration and accurate provider labelling; Gemini voice retained.
+
+New CI fixtures cover spacing/back navigation, duplicate confirmation, chat alignment, photo persistence/validation, owner authorization/cleanup/transfer and legacy migration. Exact passing status belongs to the current Actions run. The photo picker and physical-device/microphone interactions remain manual acceptance. No animation loop is added to conversations: static low-contrast patterns avoid competing with readable messages or introducing scroll work. No food/calorie/form-diagnosis feature or AssemblyAI runtime is claimed.

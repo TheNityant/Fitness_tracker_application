@@ -150,3 +150,46 @@ COMPANION_API_KEY and COMPANION_MODEL still configure the OpenRouter text path. 
 Duration presets are 5/10/20 for convenience. Custom time accepts positive whole minutes within the database integer range (2,147,483,647), with no 60/180-minute product cap. Forward Flyway migrations update existing databases without editing the original migrations.
 
 The design execution/verification checklist and source credits are in docs/design/EXECUTION.md. Astryx and 21st public references informed the design; no authenticated 21st MCP access or React-component installation is claimed.
+
+## Review fixes: controls, conversations and profiles
+
+Wrapped movement/time choices now have explicit row spacing on onboarding, preferences and manual logging. Settings and Edit preferences have a fixed Back to app action; leaving without saving discards form edits. Theme changes still save immediately. The second guest switch is under **Settings → Preview tools**; it is a review utility, not an account login.
+
+A second workout on the same day is supported intentionally. It adds minutes and a session, but only one movement-day credit. Today labels the action as another session after a log. Saving an identical manual movement/date/duration asks you to confirm it was a separate workout; retries of the same request remain idempotent.
+
+Crew, Milo and Sage use distinct quiet, nonmoving conversation wallpapers. Your messages align right with an accent tint; replies align left. Your crew messages have **Message options → Delete message**, with confirmation. Deletion removes that message for the crew. These are shared server records, not end-to-end encrypted messages.
+
+The crew creator can **Delete crew for everyone**, removing its messages/invites/memberships while preserving each person's private activities/reflections. Other members can leave. Ownership transfers to the earliest remaining member when an owner leaves, changes crew or deletes their profile. Existing crews without creator records assign ownership to their earliest current member during migration. An empty crew is automatically deleted.
+
+**Settings → Change profile photo** opens the photo page. On the web, JPEG/PNG/WebP files under 8 MB are square-cropped/re-encoded locally to a 256 px JPEG. The server validates size/type/dimensions and re-encodes it again. Only the thumbnail is persisted; crew members can see it. Remove photo restores initials. Photos are never included in companion prompts. The browser file-selection/cancel flow still needs a device check; CI does not certify an actual file-picker interaction.
+
+## Enable Milo and Sage
+
+Run API mode and configure a backend text provider using the Gemini instructions above or Nemotron below. Open **Crew → Milo (AI) → Allow AI conversation**, then return and enable **Sage (AI)** in the same way. Both can stay enabled, with separate histories and consent; enabling one does not silently enable the other. Type into the composer. Voice controls appear only when the backend also has Gemini Live configured. They use Gemini, even if text uses Nemotron. Restart the backend after changing its environment.
+
+A root `.env` is read by Docker Compose; `mvnw spring-boot:run` does not automatically load that file. For Maven, set the variables in the same PowerShell terminal used to start the backend, or configure the IDE run environment. Keep keys off Git and out of Flutter.
+
+### Nemotron text with the existing saved contexts
+
+The OpenAI-compatible text adapter can use NVIDIA's hosted endpoint. In the backend terminal:
+
+```powershell
+$env:COMPANION_API_KEY="YOUR_NVIDIA_KEY"
+$env:COMPANION_MODEL="nvidia/nemotron-3.5-lightning-30b-a3b"
+$env:COMPANION_URL="https://integrate.api.nvidia.com/v1/chat/completions"
+cd backend
+.\mvnw.cmd spring-boot:run
+```
+
+Use a model your account can access; the identifier above is an official NVIDIA example, not a promise of account entitlement. The UI identifies the NVIDIA endpoint correctly. Server fixtures verify bearer authentication and complete stored user/assistant turn forwarding; no real NVIDIA request was made. This text path takes precedence over Gemini text when both key/model are set. Gemini Live remains a separate optional voice path.
+
+### AssemblyAI and image analysis: architecture, not enabled integrations
+
+AssemblyAI currently documents streaming STT and TTS. A Nemotron voice alternative would be microphone → AssemblyAI STT → backend saved conversation + Nemotron → AssemblyAI TTS → speaker, with interruption/cancellation and transcript saving coordinated by the backend. AssemblyAI is not intrinsically the reasoning model. Its LLM Gateway is another option; context still belongs to our application. Do not enter an AssemblyAI key expecting this build's Gemini voice transport to use it: that separate pipeline is not implemented.
+
+Some Nemotron **vision-language** variants accept image content; a text-only model does not gain vision because its API is JSON. A later opt-in label-reading feature should use a supported vision model, bounded image uploads, explicit provider sharing and user confirmation of serving sizes/label values. Image-based calorie estimates, food-safety verdicts and exercise-form diagnosis are not implemented. They would broaden this beginner consistency/community submission substantially. Profile-photo upload is separate and never calls a vision model.
+
+Official references checked 25 December 2026:
+- https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b/apireference
+- https://docs.nvidia.com/nim/vision-language-models/1.3.0/examples/llama-nemotron-nano/api.html
+- https://www.assemblyai.com/docs/faq/do-you-offer-voice-to-voice-or-text-to-speech-tts

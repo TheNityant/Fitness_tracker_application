@@ -22,7 +22,7 @@ public class CompanionProvider {
   }
   public boolean available(){return (!key.isBlank()&&!model.isBlank())||(!geminiKey.isBlank()&&!geminiModel.isBlank());}
   public boolean voiceAvailable(){return !geminiKey.isBlank()&&!liveModel.isBlank();}
-  public String textProvider(){return !key.isBlank()&&!model.isBlank()?"OpenRouter":"Gemini";}
+  public String textProvider(){return !key.isBlank()&&!model.isBlank()?(url.contains("integrate.api.nvidia.com/")?"NVIDIA Nemotron":url.contains("openrouter.ai/")?"OpenRouter":"Configured text provider"):"Gemini";}
   public String reply(String system,List<Map<String,String>> messages) {
     if(!available())throw new ResponseStatusException(SERVICE_UNAVAILABLE,"The text companion is not configured yet.");
     try {

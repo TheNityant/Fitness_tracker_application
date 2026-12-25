@@ -26,7 +26,7 @@ public class FitnessStore {
   Map<String,Object> user(String authorization) {
     if (authorization == null || !authorization.startsWith("Bearer ") || authorization.length() > 160)
       throw new ResponseStatusException(UNAUTHORIZED, "Your guest session is missing. Start a new session.");
-    var rows = db.queryForList("SELECT id,name,goal,minutes,kind,zone FROM profiles WHERE token_hash=?", hash(authorization.substring(7)));
+    var rows = db.queryForList("SELECT id,name,goal,minutes,kind,zone,photo FROM profiles WHERE token_hash=?", hash(authorization.substring(7)));
     if (rows.isEmpty()) throw new ResponseStatusException(UNAUTHORIZED, "Guest session expired or unknown.");
     return rows.getFirst();
   }
@@ -49,6 +49,29 @@ public class FitnessStore {
     validate(p); String id=user(auth).get("id").toString();
     db.update("UPDATE profiles SET name=?,goal=?,minutes=?,kind=?,zone=? WHERE id=?",p.name().strip(),p.goal(),p.minutes(),p.kind(),p.zone(),id);
     return user(auth);
+  }
+  public Map<String,Object> photo(String auth,String photo) {
+    String id=user(auth).get("id").toString();
+    if(!photo.isEmpty()) {
+      if(photo.length()>120000 || !photo.startsWith("data:image/jpeg;base64,")) throw bad("Choose a small JPEG profile photo.");
+      try {
+        byte[] bytes=Base64.getDecoder().decode(photo.substring(23));
+        try(var input=javax.imageio.ImageIO.createImageInputStream(new java.io.ByteArrayInputStream(bytes))) {
+          var readers=javax.imageio.ImageIO.getImageReaders(input);
+          if(!readers.hasNext()) throw new IllegalArgumentException();
+          var reader=readers.next();
+          try {
+            reader.setInput(input);
+            if(!reader.getFormatName().equalsIgnoreCase("JPEG") || reader.getWidth(0)>256 || reader.getHeight(0)>256) throw new IllegalArgumentException();
+            var decoded=reader.read(0);if(decoded==null)throw new IllegalArgumentException();
+            var clean=new java.io.ByteArrayOutputStream();
+            if(!javax.imageio.ImageIO.write(decoded,"JPEG",clean))throw new IllegalArgumentException();
+            photo="data:image/jpeg;base64,"+Base64.getEncoder().encodeToString(clean.toByteArray());
+          }finally{reader.dispose();}
+        }
+      }catch(Exception e){throw bad("Choose a JPEG profile photo up to 256 pixels. Try uploading it again.");}
+    }
+    db.update("UPDATE profiles SET photo=? WHERE id=?",photo,id);return user(auth);
   }
   public List<Map<String,Object>> history(String auth) {
     return db.queryForList("SELECT id,client_id,kind,minutes,local_date,reflection,source FROM activities WHERE profile_id=? ORDER BY local_date DESC,created_at DESC",user(auth).get("id"));
@@ -81,7 +104,7 @@ public class FitnessStore {
   @Transactional
   public Map<String,Object> createCrew(String auth,String name) {
     var u=user(auth);String id=uuid(),code=uuid().replace("-", "").substring(0,12).toUpperCase(Locale.ROOT);
-    db.update("INSERT INTO crews(id,name,invite_code,zone) VALUES(?,?,?,?)",id,name.strip(),code,u.get("zone"));
+    db.update("INSERT INTO crews(id,name,invite_code,zone,owner_id) VALUES(?,?,?,?,?)",id,name.strip(),code,u.get("zone"),u.get("id"));
     db.update("INSERT INTO crew_invites(code,crew_id) VALUES(?,?)",code,id);
     db.update("UPDATE memberships SET crew_id=? WHERE profile_id=?",id,u.get("id"));
     cleanupEmptyCrews();
@@ -115,17 +138,24 @@ public class FitnessStore {
     return id;
   }
   private void cleanupEmptyCrews() {
+    db.update("UPDATE crews SET owner_id=(SELECT p.id FROM profiles p JOIN memberships m ON m.profile_id=p.id WHERE m.crew_id=crews.id ORDER BY p.created_at,p.id LIMIT 1) WHERE owner_id IS NULL OR NOT EXISTS (SELECT 1 FROM memberships m WHERE m.profile_id=crews.owner_id AND m.crew_id=crews.id)");
     db.update("DELETE FROM crews WHERE NOT EXISTS (SELECT 1 FROM memberships m WHERE m.crew_id=crews.id)");
   }
   @Transactional public void leave(String auth) {
     db.update("UPDATE memberships SET crew_id=NULL WHERE profile_id=?",user(auth).get("id"));
     cleanupEmptyCrews();
   }
+  @Transactional public void deleteCrew(String auth) {
+    String person=user(auth).get("id").toString(),id=requireCrew(auth);
+    String owner=db.queryForObject("SELECT owner_id FROM crews WHERE id=? FOR UPDATE",String.class,id);
+    if(!person.equals(owner)) throw new ResponseStatusException(FORBIDDEN,"Only the crew owner can delete it for everyone.");
+    db.update("DELETE FROM crews WHERE id=?",id);
+  }
   public Map<String,Object> crew(String auth) {
     var u=user(auth);String id=membership(u.get("id").toString());if(id==null)return Map.of();
-    var c=db.queryForMap("SELECT id,name,invite_code,zone FROM crews WHERE id=?",id);
+    var c=db.queryForMap("SELECT id,name,invite_code,zone,owner_id FROM crews WHERE id=?",id);
     LocalDate today=LocalDate.now(clock.withZone(zone(c.get("zone").toString())));
-    var members=db.queryForList("SELECT p.id,p.name,p.goal FROM profiles p JOIN memberships m ON m.profile_id=p.id WHERE m.crew_id=? ORDER BY p.created_at",id);
+    var members=db.queryForList("SELECT p.id,p.name,p.goal,p.photo FROM profiles p JOIN memberships m ON m.profile_id=p.id WHERE m.crew_id=? ORDER BY p.created_at",id);
     // One bounded weekly aggregation replaces a full-history query for every member.
     var weekly=db.queryForList("SELECT a.profile_id,COUNT(DISTINCT a.local_date) AS days FROM activities a JOIN memberships m ON m.profile_id=a.profile_id WHERE m.crew_id=? AND a.local_date>=? AND a.local_date<=? GROUP BY a.profile_id",id,Progress.weekStart(today).toString(),today.toString());
     Map<String,Integer> counts=new HashMap<>();
@@ -139,7 +169,7 @@ public class FitnessStore {
     var feed=db.queryForList("SELECT a.id,p.name,a.kind,a.minutes,a.local_date,(SELECT COUNT(*) FROM cheers c WHERE c.activity_id=a.id) AS cheers FROM activities a JOIN profiles p ON a.profile_id=p.id JOIN memberships m ON m.profile_id=p.id WHERE m.crew_id=? ORDER BY a.created_at DESC LIMIT 30",id);
     var cheered=db.queryForList("SELECT c.activity_id FROM cheers c JOIN activities a ON a.id=c.activity_id JOIN memberships m ON m.profile_id=a.profile_id WHERE c.profile_id=? AND m.crew_id=?",String.class,u.get("id"),id);
     for(var f:feed)f.put("cheered",cheered.contains(f.get("id").toString()));
-    c.put("members",members);c.put("feed",feed);c.put("credit",total);c.put("target",target);c.put("week_start",Progress.weekStart(today).toString());return c;
+    c.put("canDelete",u.get("id").equals(c.get("owner_id")));c.put("members",members);c.put("feed",feed);c.put("credit",total);c.put("target",target);c.put("week_start",Progress.weekStart(today).toString());return c;
   }
   public void cheer(String auth,String activityId) {
     var u=user(auth);String crewId=membership(u.get("id").toString());

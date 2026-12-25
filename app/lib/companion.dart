@@ -5,6 +5,7 @@ import 'store.dart';
 import 'model.dart';
 import 'voice.dart';
 import 'crew_chat.dart';
+import 'conversation_design.dart';
 
 const companionNames = {'move': 'Milo', 'rest': 'Sage'};
 
@@ -355,199 +356,204 @@ class _CompanionScreenState extends State<CompanionScreen> {
       ],
       backgroundColor: ink,
     ),
-    body: SafeArea(
-      child: Column(
-        children: [
-          Expanded(
-            child: ListView(
-              controller: scroll,
-              padding: const EdgeInsets.all(20),
-              children: [
-                body(
-                  'AI can make mistakes. General wellbeing ideas, not medical advice. Only this conversation is shared with the configured AI provider; reflections and crew data stay excluded.',
-                ),
-                if (!widget.store.online)
+    body: ConversationBackdrop(
+      motif: widget.persona,
+      child: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                controller: scroll,
+                padding: const EdgeInsets.all(20),
+                children: [
                   body(
-                    'Connect the app to use private saved conversations. No AI replies are simulated.',
+                    'AI can make mistakes. General wellbeing ideas, not medical advice. Only this conversation is shared with the configured AI provider; reflections and crew data stay excluded.',
                   ),
-                if (widget.store.online)
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Allow AI conversation'),
-                    subtitle: const Text(
-                      'Saved to this guest profile. Turn off to stop sharing new messages.',
+                  if (!widget.store.online)
+                    body(
+                      'Connect the app to use private saved conversations. No AI replies are simulated.',
                     ),
-                    value: data['enabled'] == true,
-                    onChanged: busy || voiceActive
-                        ? null
-                        : (v) => load('PUT', {'enabled': v}),
-                  ),
-                if (widget.store.online && data['available'] == false)
-                  body('Text replies are not configured yet.'),
-                if (widget.store.online && data['voiceAvailable'] == true)
-                  body(
-                    'Voice uses Gemini. Text uses ${data['provider'] ?? 'the configured provider'}.',
-                  ),
-                if (data['enabled'] == true &&
-                    data['voiceAvailable'] == true &&
-                    voice.supported)
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: busy || voiceActive || savingVoice
-                            ? null
-                            : () => startVoice(),
-                        icon: const Icon(Icons.mic_none),
-                        label: const Text('Start voice conversation'),
+                  if (widget.store.online)
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Allow AI conversation'),
+                      subtitle: const Text(
+                        'Saved to this guest profile. Turn off to stop sharing new messages.',
                       ),
-                      if ((data['turns'] as List? ?? []).isNotEmpty)
+                      value: data['enabled'] == true,
+                      onChanged: busy || voiceActive
+                          ? null
+                          : (v) => load('PUT', {'enabled': v}),
+                    ),
+                  if (widget.store.online && data['available'] == false)
+                    body('Text replies are not configured yet.'),
+                  if (widget.store.online && data['voiceAvailable'] == true)
+                    body(
+                      'Voice uses Gemini. Text uses ${data['provider'] ?? 'the configured provider'}.',
+                    ),
+                  if (data['enabled'] == true &&
+                      data['voiceAvailable'] == true &&
+                      voice.supported)
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
                         OutlinedButton.icon(
                           onPressed: busy || voiceActive || savingVoice
                               ? null
-                              : () => startVoice(read: true),
-                          icon: const Icon(Icons.volume_up_outlined),
-                          label: const Text('Read last reply'),
+                              : () => startVoice(),
+                          icon: const Icon(Icons.mic_none),
+                          label: const Text('Start voice conversation'),
                         ),
-                    ],
-                  ),
-                const SizedBox(height: 20),
-                if ((data['turns'] as List? ?? []).isEmpty)
-                  body(
-                    widget.persona == 'move'
-                        ? 'What would make moving easier today?'
-                        : 'Would rest, sleep or an everyday food routine help today?',
-                  ),
-                for (final turn in data['turns'] as List? ?? []) ...[
-                  const SizedBox(height: 16),
-                  const Text('You', style: TextStyle(color: muted)),
-                  const SizedBox(height: 4),
-                  SelectableText(turn['question'].toString()),
-                  const SizedBox(height: 16),
-                  Text(
-                    '${companionNames[widget.persona]} (AI)',
-                    style: TextStyle(
-                      color: accent(context),
-                      fontWeight: FontWeight.w600,
+                        if ((data['turns'] as List? ?? []).isNotEmpty)
+                          OutlinedButton.icon(
+                            onPressed: busy || voiceActive || savingVoice
+                                ? null
+                                : () => startVoice(read: true),
+                            icon: const Icon(Icons.volume_up_outlined),
+                            label: const Text('Read last reply'),
+                          ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  SelectableText(turn['answer'].toString()),
-                  const Divider(height: 32),
-                ],
-                for (final turn in pending) ...[
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Voice turn waiting to save',
-                    style: TextStyle(color: muted),
-                  ),
-                  SelectableText(turn['question'].toString()),
-                  const SizedBox(height: 8),
-                  SelectableText(turn['answer'].toString()),
-                ],
-              ],
-            ),
-          ),
-          if (away)
-            TextButton.icon(
-              onPressed: follow,
-              icon: const Icon(Icons.arrow_downward, size: 16),
-              label: const Text('Latest reply'),
-            ),
-          if (error != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                children: [
-                  Expanded(child: errorNotice(error!)),
-                  TextButton(
-                    onPressed: busy
-                        ? null
-                        : () => pending.isNotEmpty ? drain() : load('GET'),
-                    child: const Text('Retry'),
-                  ),
+                  const SizedBox(height: 20),
+                  if ((data['turns'] as List? ?? []).isEmpty)
+                    body(
+                      widget.persona == 'move'
+                          ? 'What would make moving easier today?'
+                          : 'Would rest, sleep or an everyday food routine help today?',
+                    ),
+                  for (final turn in data['turns'] as List? ?? []) ...[
+                    MessageBubble(
+                      name: 'You',
+                      text: turn['question'].toString(),
+                      mine: true,
+                    ),
+                    MessageBubble(
+                      name: '${companionNames[widget.persona]} (AI)',
+                      text: turn['answer'].toString(),
+                      mine: false,
+                    ),
+                  ],
+                  for (final turn in pending) ...[
+                    MessageBubble(
+                      name: 'You',
+                      text: turn['question'].toString(),
+                      mine: true,
+                      status: 'Voice turn waiting to save',
+                    ),
+                    MessageBubble(
+                      name: '${companionNames[widget.persona]} (AI)',
+                      text: turn['answer'].toString(),
+                      mine: false,
+                      status: 'Voice turn waiting to save',
+                    ),
+                  ],
                 ],
               ),
             ),
-          if (pending.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Text(
-                '${pending.length} voice turns waiting to save',
-                style: const TextStyle(color: muted),
+            if (away)
+              TextButton.icon(
+                onPressed: follow,
+                icon: const Icon(Icons.arrow_downward, size: 16),
+                label: const Text('Latest reply'),
               ),
-            ),
-          if (busy || savingVoice) const LinearProgressIndicator(),
-          if (voiceActive)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                children: [
-                  Expanded(child: Text(voiceStatus)),
-                  FilledButton.tonalIcon(
-                    onPressed: stopVoice,
-                    icon: const Icon(Icons.stop_rounded),
-                    label: const Text('End voice'),
-                  ),
-                ],
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(
+                  children: [
+                    Expanded(child: errorNotice(error!)),
+                    TextButton(
+                      onPressed: busy
+                          ? null
+                          : () => pending.isNotEmpty ? drain() : load('GET'),
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          if (widget.store.online)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: text,
-                          enabled:
-                              !busy &&
-                              !voiceActive &&
-                              data['enabled'] == true &&
-                              data['available'] == true,
-                          maxLength: 2000,
-                          minLines: 1,
-                          maxLines: 3,
-                          decoration: const InputDecoration(
-                            hintText: 'What’s on your mind?',
+            if (pending.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Text(
+                  '${pending.length} voice turns waiting to save',
+                  style: const TextStyle(color: muted),
+                ),
+              ),
+            if (busy || savingVoice) const LinearProgressIndicator(),
+            if (voiceActive)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(voiceStatus)),
+                    FilledButton.tonalIcon(
+                      onPressed: stopVoice,
+                      icon: const Icon(Icons.stop_rounded),
+                      label: const Text('End voice'),
+                    ),
+                  ],
+                ),
+              ),
+            if (widget.store.online)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: text,
+                            enabled:
+                                !busy &&
+                                !voiceActive &&
+                                data['enabled'] == true &&
+                                data['available'] == true,
+                            maxLength: 2000,
+                            minLines: 1,
+                            maxLines: 3,
+                            decoration: const InputDecoration(
+                              hintText: 'What’s on your mind?',
+                            ),
                           ),
                         ),
-                      ),
-                      IconButton(
-                        tooltip: 'Send to AI companion',
-                        onPressed:
-                            busy ||
-                                savingVoice ||
-                                voiceActive ||
-                                data['enabled'] != true ||
-                                data['available'] != true
-                            ? null
-                            : () {
-                                if (text.text.trim().isNotEmpty) {
-                                  load('POST', {
-                                    'id': messageId,
-                                    'text': text.text.trim(),
-                                  });
-                                }
-                              },
-                        icon: Icon(Icons.send_rounded, color: accent(context)),
-                      ),
-                    ],
-                  ),
-                  if (MediaQuery.viewInsetsOf(context).bottom == 0)
-                    TextButton(
-                      onPressed: busy || savingVoice ? null : clear,
-                      child: const Text('Clear conversation & turn off AI'),
+                        IconButton(
+                          tooltip: 'Send to AI companion',
+                          onPressed:
+                              busy ||
+                                  savingVoice ||
+                                  voiceActive ||
+                                  data['enabled'] != true ||
+                                  data['available'] != true
+                              ? null
+                              : () {
+                                  if (text.text.trim().isNotEmpty) {
+                                    load('POST', {
+                                      'id': messageId,
+                                      'text': text.text.trim(),
+                                    });
+                                  }
+                                },
+                          icon: Icon(
+                            Icons.send_rounded,
+                            color: accent(context),
+                          ),
+                        ),
+                      ],
                     ),
-                ],
+                    if (MediaQuery.viewInsetsOf(context).bottom == 0)
+                      TextButton(
+                        onPressed: busy || savingVoice ? null : clear,
+                        child: const Text('Clear conversation & turn off AI'),
+                      ),
+                  ],
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     ),
   );

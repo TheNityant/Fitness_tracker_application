@@ -11,6 +11,7 @@ import 'package:rep_together/api.dart';
 import 'package:rep_together/model.dart';
 import 'package:rep_together/store.dart';
 import 'package:rep_together/ui.dart';
+import 'package:rep_together/conversation_design.dart';
 
 void main() {
   testWidgets('render actual Flutter screens with bundled fonts', (
@@ -93,6 +94,43 @@ void main() {
     await tester.tap(find.byTooltip('Settings and privacy'));
     await tester.pumpAndSettle();
     await capture('Settings');
+    expect(tester.takeException(), null);
+    await tester.ensureVisible(find.text('Adjust my rhythm'));
+    await tester.tap(find.text('Adjust my rhythm'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Custom movement'));
+    await capture('Preferences');
+    expect(tester.takeException(), null);
+    await tester.tap(find.byTooltip('Back to app'));
+    await tester.pumpAndSettle();
+    final context = tester.element(find.byType(Home));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('Conversation preview')),
+          body: ConversationBackdrop(
+            motif: 'rest',
+            child: ListView(
+              padding: const EdgeInsets.all(20),
+              children: const [
+                MessageBubble(
+                  name: 'You',
+                  text: 'I had a busy day. A short walk feels manageable.',
+                  mine: true,
+                ),
+                MessageBubble(
+                  name: 'Sage (AI)',
+                  text: 'What would help you make room for rest this evening?',
+                  mine: false,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await capture('Conversation');
     expect(tester.takeException(), null);
     await tester.pumpWidget(const SizedBox());
     s.dispose();

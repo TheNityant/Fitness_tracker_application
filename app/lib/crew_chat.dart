@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'design.dart';
 import 'model.dart';
 import 'store.dart';
+import 'conversation_design.dart';
 
 class CrewChat extends StatefulWidget {
   final AppStore store;
@@ -85,110 +86,109 @@ class _CrewChatState extends State<CrewChat> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> removeMessage(String id) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Delete this message?'),
+        content: const Text('It will be removed for everyone in this crew.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Keep message'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Delete message'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted || busy) return;
+    await attempt(context, () async {
+      await widget.store.api.request('DELETE', '/crew/messages/$id');
+      await load();
+    });
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Crew conversation')),
-    body: SafeArea(
-      child: Column(
-        children: [
-          Expanded(
-            child: ListView(
-              controller: scroll,
-              padding: const EdgeInsets.all(20),
-              children: [
-                body(
-                  'Shared with current crew members. Updates every 5 seconds. Only send what you want the crew to see.',
+    body: ConversationBackdrop(
+      motif: 'crew',
+      child: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                controller: scroll,
+                padding: const EdgeInsets.all(20),
+                children: [
+                  body(
+                    'Shared with current crew members. Updates every 5 seconds. Only send what you want the crew to see.',
+                  ),
+                  const SizedBox(height: 20),
+                  if (messages.isEmpty)
+                    body('A little encouragement can be the first message.'),
+                  for (final m in messages)
+                    MessageBubble(
+                      name: m['mine'] == true ? 'You' : m['name'].toString(),
+                      text: m['body'].toString(),
+                      mine: m['mine'] == true,
+                      timestamp: m['created_at']?.toString(),
+                      onDelete: m['mine'] == true && !busy
+                          ? () => removeMessage(m['id'].toString())
+                          : null,
+                    ),
+                ],
+              ),
+            ),
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(
+                  children: [
+                    Expanded(child: errorNotice(error!)),
+                    TextButton(
+                      onPressed: busy ? null : load,
+                      child: const Text('Retry'),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 20),
-                if (messages.isEmpty)
-                  body('A little encouragement can be the first message.'),
-                for (final m in messages)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                m['name'].toString(),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            if (m['mine'] == true)
-                              IconButton(
-                                tooltip: 'Delete my message',
-                                icon: const Icon(
-                                  Icons.delete_outline,
-                                  size: 18,
-                                ),
-                                onPressed: busy
-                                    ? null
-                                    : () => attempt(context, () async {
-                                        await widget.store.api.request(
-                                          'DELETE',
-                                          '/crew/messages/${m['id']}',
-                                        );
-                                        await load();
-                                      }),
-                              ),
-                          ],
-                        ),
-                        SelectableText(m['body'].toString()),
-                      ],
+              ),
+            if (sending || (busy && messages.isEmpty))
+              const LinearProgressIndicator(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: text,
+                      maxLength: 2000,
+                      minLines: 1,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        hintText: 'Message your crew',
+                      ),
+                      enabled: !sending,
                     ),
                   ),
-              ],
-            ),
-          ),
-          if (error != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                children: [
-                  Expanded(child: errorNotice(error!)),
-                  TextButton(
-                    onPressed: busy ? null : load,
-                    child: const Text('Retry'),
+                  IconButton(
+                    tooltip: 'Send crew message',
+                    onPressed: busy
+                        ? null
+                        : () {
+                            if (text.text.trim().isNotEmpty) load(send: true);
+                          },
+                    icon: Icon(Icons.send_rounded, color: accent(context)),
                   ),
                 ],
               ),
             ),
-          if (sending || (busy && messages.isEmpty))
-            const LinearProgressIndicator(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: text,
-                    maxLength: 2000,
-                    minLines: 1,
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                      hintText: 'Message your crew',
-                    ),
-                    enabled: !sending,
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Send crew message',
-                  onPressed: busy
-                      ? null
-                      : () {
-                          if (text.text.trim().isNotEmpty) load(send: true);
-                        },
-                  icon: Icon(Icons.send_rounded, color: accent(context)),
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );

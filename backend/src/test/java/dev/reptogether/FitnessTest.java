@@ -135,4 +135,47 @@ class FitnessTest {
     mvc.perform(post("/api/activities").header("Authorization",auth).contentType(MediaType.APPLICATION_JSON).content(activity("old-timer",yesterday,"").replace("manual","timer"))).andExpect(status().isBadRequest());
     mvc.perform(post("/api/activities").header("Authorization",auth).contentType(MediaType.APPLICATION_JSON).content(activity("old-manual",yesterday,""))).andExpect(status().isOk());
   }
+  @Test void onlyOwnerCanDeleteCrewAndPersonalHistorySurvives() throws Exception {
+    String a=token("Owner"),b=token("Member");
+    String crew=mvc.perform(post("/api/crew").header("Authorization",a).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Delete test\"}"))
+      .andExpect(jsonPath("$.canDelete").value(true)).andReturn().getResponse().getContentAsString();
+    String code=JsonPath.read(crew,"$.invite_code");
+    mvc.perform(post("/api/crew/join").header("Authorization",b).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\""+code+"\"}"))
+      .andExpect(jsonPath("$.canDelete").value(false));
+    save(a,"keep-after-crew-delete","private");
+    mvc.perform(post("/api/crew/messages").header("Authorization",b).contentType(MediaType.APPLICATION_JSON).content("{\"id\":\"crew-delete-message\",\"text\":\"Hello\"}")).andExpect(status().isOk());
+    mvc.perform(delete("/api/crew/all").header("Authorization",b)).andExpect(status().isForbidden());
+    mvc.perform(delete("/api/crew/all").header("Authorization",a)).andExpect(status().isNoContent());
+    mvc.perform(get("/api/crew").header("Authorization",b)).andExpect(content().json("{}"));
+    mvc.perform(get("/api/crew/messages").header("Authorization",b)).andExpect(status().isForbidden());
+    mvc.perform(get("/api/activities").header("Authorization",a)).andExpect(jsonPath("$.length()").value(1));
+    mvc.perform(post("/api/crew/join").header("Authorization",b).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\""+code+"\"}")).andExpect(status().isNotFound());
+  }
+  @Test void crewOwnershipTransfersWhenOwnerLeavesOrDeletesProfile() throws Exception {
+    String a=token("Transfer owner"),b=token("Transfer member");
+    String crew=mvc.perform(post("/api/crew").header("Authorization",a).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Transfer\"}"))
+      .andReturn().getResponse().getContentAsString();
+    String code=JsonPath.read(crew,"$.invite_code");
+    mvc.perform(post("/api/crew/join").header("Authorization",b).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\""+code+"\"}")).andExpect(status().isOk());
+    mvc.perform(delete("/api/crew").header("Authorization",a)).andExpect(status().isNoContent());
+    mvc.perform(get("/api/crew").header("Authorization",b)).andExpect(jsonPath("$.canDelete").value(true));
+    String next=JsonPath.read(mvc.perform(get("/api/crew").header("Authorization",b)).andReturn().getResponse().getContentAsString(),"$.invite_code");
+    mvc.perform(post("/api/crew/join").header("Authorization",a).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\""+next+"\"}")).andExpect(status().isOk());
+    mvc.perform(delete("/api/me").header("Authorization",b)).andExpect(status().isNoContent());
+    mvc.perform(get("/api/crew").header("Authorization",a)).andExpect(jsonPath("$.canDelete").value(true));
+  }
+  @Test void photoIsValidatedScopedAndRemovable() throws Exception {
+    String a=token("Photo owner"),b=token("Photo outsider");
+    var image=new java.awt.image.BufferedImage(64,64,java.awt.image.BufferedImage.TYPE_INT_RGB);
+    var output=new java.io.ByteArrayOutputStream();javax.imageio.ImageIO.write(image,"JPEG",output);
+    String photo="data:image/jpeg;base64,"+Base64.getEncoder().encodeToString(output.toByteArray());
+    mvc.perform(put("/api/me/photo").header("Authorization",a).contentType(MediaType.APPLICATION_JSON).content("{\"photo\":\""+photo+"\"}"))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.photo").value(org.hamcrest.Matchers.startsWith("data:image/jpeg;base64,")));
+    mvc.perform(get("/api/me").header("Authorization",b)).andExpect(jsonPath("$.photo").value(""));
+    mvc.perform(put("/api/me/photo").header("Authorization",a).contentType(MediaType.APPLICATION_JSON).content("{\"photo\":\"data:image/jpeg;base64,bm90YW5pbWFnZQ==\"}")).andExpect(status().isBadRequest());
+    mvc.perform(put("/api/me/photo").header("Authorization",a).contentType(MediaType.APPLICATION_JSON).content("{\"photo\":\"data:image/svg+xml,evil\"}")).andExpect(status().isBadRequest());
+    mvc.perform(put("/api/me/photo").header("Authorization",a).contentType(MediaType.APPLICATION_JSON).content("{\"photo\":\"\"}"))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.photo").value(""));
+  }
+
 }

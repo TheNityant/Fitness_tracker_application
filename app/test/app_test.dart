@@ -328,6 +328,7 @@ void main() {
     await tester.tap(find.text('Use this'));
     await tester.pumpAndSettle();
     expect(find.text('Cycling'), findsOneWidget);
+    await tester.ensureVisible(find.text('Custom time'));
     await tester.tap(find.text('Custom time'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).last, '240');

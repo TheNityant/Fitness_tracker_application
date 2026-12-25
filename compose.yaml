@@ -24,6 +24,7 @@ services:
       GEMINI_LIVE_MODEL: ${GEMINI_LIVE_MODEL:-gemini-live-1}
       COMPANION_API_KEY: ${COMPANION_API_KEY:-}
       COMPANION_MODEL: ${COMPANION_MODEL:-}
+      COMPANION_URL: ${COMPANION_URL:-https://openrouter.ai/api/v1/chat/completions}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5300,http://127.0.0.1:5300}
     depends_on:
       db:

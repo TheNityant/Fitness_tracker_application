@@ -101,7 +101,7 @@ class AppStore extends ChangeNotifier {
   Future<void> start(Profile p) => guard(() async {
     if (online) {
       final j = Map<String, dynamic>.from(
-        await api.request('POST', '/guests', p.toJson()) as Map,
+        await api.request('POST', '/guests', p.request()) as Map,
       );
       api.token = j['token'] as String;
       await prefs.setString('${prefix}token', api.token!);
@@ -142,7 +142,7 @@ class AppStore extends ChangeNotifier {
     if (online) {
       saved = Profile.fromJson(
         Map<String, dynamic>.from(
-          await api.request('PUT', '/me', next.toJson()) as Map,
+          await api.request('PUT', '/me', next.request()) as Map,
         ),
       );
     }
@@ -163,6 +163,19 @@ class AppStore extends ChangeNotifier {
   Future<void> forgetUnavailableSession() => guard(() async {
     if (!online || !sessionUnavailable) return;
     await _clearLocal();
+  });
+
+  Future<void> setPhoto(String photo) => guard(() async {
+    Profile next = profile!.withPhoto(photo);
+    if (online) {
+      next = Profile.fromJson(
+        Map<String, dynamic>.from(
+          await api.request('PUT', '/me/photo', {'photo': photo}) as Map,
+        ),
+      );
+    }
+    profile = next;
+    await _save();
   });
 
   Future<void> log(Activity a) => guard(() async {
@@ -232,6 +245,10 @@ class AppStore extends ChangeNotifier {
   });
   Future<void> leave() => guard(() async {
     await api.request('DELETE', '/crew');
+    crew = {};
+  });
+  Future<void> deleteCrew() => guard(() async {
+    await api.request('DELETE', '/crew/all');
     crew = {};
   });
   Future<void> reset() => guard(() async {

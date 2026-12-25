@@ -16,6 +16,8 @@ class PostgresSmokeTest {
     String token="Bearer "+store.guest(p).get("token");
     assertThat(store.user(token).get("name")).isEqualTo("Postgres visitor");
     assertThat(store.history(token)).isEmpty();
+    assertThat(store.createCrew(token,"Postgres crew").get("canDelete")).isEqualTo(true);
+    store.deleteCrew(token);assertThat(store.crew(token)).isEmpty();
     store.erase(token);
   }
 }

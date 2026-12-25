@@ -14,6 +14,7 @@ public class FitnessController {
   public record Activity(@NotBlank @Pattern(regexp="[A-Za-z0-9_-]{1,80}") String clientId,
       @NotBlank String kind,@Min(1) int minutes,@NotBlank String localDate,
       @NotNull @Size(max=10000) String reflection,@NotBlank String source) {}
+  public record Photo(@NotNull @Size(max=120000) String photo) {}
   public record Note(@NotNull @Size(max=10000) String reflection) {}
   public record Name(@NotBlank @Size(max=40) String name) {}
   public record Invite(@NotBlank @Size(max=12) String code) {}
@@ -23,6 +24,7 @@ public class FitnessController {
   @PostMapping("/guests") Map<String,Object> guest(@Valid @RequestBody Profile p){return store.guest(p);}
   @GetMapping("/me") Map<String,Object> me(@RequestHeader(value="Authorization",required=false) String a){return store.user(a);}
   @PutMapping("/me") Map<String,Object> profile(@RequestHeader(value="Authorization",required=false) String a,@Valid @RequestBody Profile p){return store.profile(a,p);}
+  @PutMapping("/me/photo") Map<String,Object> photo(@RequestHeader(value="Authorization",required=false) String a,@Valid @RequestBody Photo p){return store.photo(a,p.photo());}
   @DeleteMapping("/me") ResponseEntity<Void> erase(@RequestHeader(value="Authorization",required=false) String a){store.erase(a);return ResponseEntity.noContent().build();}
   @GetMapping("/activities") List<Map<String,Object>> history(@RequestHeader(value="Authorization",required=false) String a){return store.history(a);}
   @PostMapping("/activities") Map<String,Object> log(@RequestHeader(value="Authorization",required=false) String a,@Valid @RequestBody Activity x){return store.log(a,x);}
@@ -32,5 +34,6 @@ public class FitnessController {
   @PostMapping("/crew") Map<String,Object> createCrew(@RequestHeader(value="Authorization",required=false) String a,@Valid @RequestBody Name n){return store.createCrew(a,n.name());}
   @PostMapping("/crew/join") Map<String,Object> join(@RequestHeader(value="Authorization",required=false) String a,@Valid @RequestBody Invite i){return store.join(a,i.code());}
   @DeleteMapping("/crew") ResponseEntity<Void> leave(@RequestHeader(value="Authorization",required=false) String a){store.leave(a);return ResponseEntity.noContent().build();}
+  @DeleteMapping("/crew/all") ResponseEntity<Void> deleteCrew(@RequestHeader(value="Authorization",required=false) String a){store.deleteCrew(a);return ResponseEntity.noContent().build();}
   @PostMapping("/crew/cheers/{id}") ResponseEntity<Void> cheer(@RequestHeader(value="Authorization",required=false) String a,@PathVariable String id){store.cheer(a,id);return ResponseEntity.noContent().build();}
 }

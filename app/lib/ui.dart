@@ -8,6 +8,7 @@ import 'design.dart';
 import 'profile_editor.dart';
 import 'journey_cards.dart';
 import 'companion.dart';
+import 'profile_photo.dart';
 
 class RepTogetherApp extends StatelessWidget {
   final AppStore store;
@@ -169,6 +170,7 @@ class _WelcomeState extends State<Welcome> {
               eyebrow('WHAT FEELS LIKE YOU?'),
               SizedBox(height: 8),
               Wrap(
+                runSpacing: 12,
                 spacing: 8,
                 children:
                     kinds
@@ -196,6 +198,7 @@ class _WelcomeState extends State<Welcome> {
               eyebrow('A LITTLE TIME IS ENOUGH'),
               SizedBox(height: 8),
               Wrap(
+                runSpacing: 12,
                 spacing: 8,
                 children:
                     [5, 10, 20]
@@ -358,17 +361,10 @@ class _HomeState extends State<Home> {
                   IconButton(
                     tooltip: 'Settings and privacy',
                     onPressed: _settings,
-                    icon: CircleAvatar(
+                    icon: ProfileAvatar(
+                      name: s.profile!.name,
+                      photo: s.profile!.photo,
                       radius: 17,
-                      backgroundColor: accent(context).withValues(alpha: .12),
-                      child: Text(
-                        s.profile!.name.characters.first.toUpperCase(),
-                        style: TextStyle(
-                          color: accent(context),
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
                     ),
                   ),
                 ],
@@ -515,12 +511,20 @@ class _HomeState extends State<Home> {
         Primary(
           comeback
               ? 'Take 5 minutes for you'
+              : logs.isNotEmpty
+              ? 'Start another ${s.profile!.minutes}-min move'
               : 'Start my ${s.profile!.minutes}-min move',
           icon: Icons.play_arrow_rounded,
           onTap: s.busy
               ? null
               : () => _session(comeback ? 5 : s.profile!.minutes),
         ),
+      if (isToday && logs.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        body(
+          '${logs.length} session${logs.length == 1 ? '' : 's'} logged today. Another session adds minutes, not another movement day.',
+        ),
+      ],
       if (!isToday)
         body(
           '${dayKey(day)} · ${logs.length} recorded moves. Return to today to start a session.',
@@ -833,12 +837,9 @@ class _HomeState extends State<Home> {
           child: Panel(
             child: Row(
               children: [
-                CircleAvatar(
-                  backgroundColor: accent(context).withValues(alpha: .12),
-                  child: Text(
-                    m['name'].toString().characters.first.toUpperCase(),
-                    style: TextStyle(color: accent(context)),
-                  ),
+                ProfileAvatar(
+                  name: m['name'].toString(),
+                  photo: m['photo']?.toString() ?? '',
                 ),
                 SizedBox(width: 13),
                 Expanded(
@@ -906,9 +907,15 @@ class _HomeState extends State<Home> {
           ),
         ),
         TextButton(
-          onPressed: s.busy ? null : () => attempt(context, () => s.leave()),
+          onPressed: s.busy ? null : () => _leaveCrew(),
           child: Text('Leave this crew', style: TextStyle(color: muted)),
         ),
+        if (c['canDelete'] == true)
+          OutlinedButton.icon(
+            onPressed: s.busy ? null : () => _leaveCrew(delete: true),
+            icon: const Icon(Icons.group_remove_outlined),
+            label: const Text('Delete crew for everyone'),
+          ),
       ],
     ];
   }
@@ -1054,6 +1061,33 @@ class _HomeState extends State<Home> {
     ];
   }
 
+  Future<void> _leaveCrew({bool delete = false}) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(delete ? 'Delete this crew?' : 'Leave this crew?'),
+        content: Text(
+          delete
+              ? 'This removes the crew, invitations and shared conversation for everyone. Personal workouts and reflections stay saved.'
+              : 'You will lose access to its conversation. Your workouts stay saved. If you are the last member, the empty crew is deleted; otherwise ownership passes to a remaining member.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Keep crew'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(delete ? 'Delete crew' : 'Leave crew'),
+          ),
+        ],
+      ),
+    );
+    if (yes == true && mounted) {
+      await attempt(context, delete ? s.deleteCrew : s.leave);
+    }
+  }
+
   Future<void> _session(int minutes) async {
     final result = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -1101,6 +1135,7 @@ class _HomeState extends State<Home> {
                     ),
                     SizedBox(height: 18),
                     Wrap(
+                      runSpacing: 12,
                       spacing: 8,
                       children: {...kinds, s.profile!.kind}
                           .map<Widget>(
@@ -1153,6 +1188,36 @@ class _HomeState extends State<Home> {
                       'Save my move',
                       onTap: () async {
                         if (!form.currentState!.validate() || s.busy) return;
+                        final duplicate = s.activities.any(
+                          (a) =>
+                              a.kind == kind &&
+                              a.date == dayKey(date) &&
+                              a.minutes == int.parse(minutes.text),
+                        );
+                        if (duplicate) {
+                          final another = await showDialog<bool>(
+                            context: sheet,
+                            builder: (d) => AlertDialog(
+                              title: const Text('Log a separate session?'),
+                              content: Text(
+                                'You already logged $kind for ${minutes.text} minutes on ${dayKey(date)}. Add this only if it was another workout. Movement-day credit still counts once.',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(d, false),
+                                  child: const Text('Go back'),
+                                ),
+                                TextButton(
+                                  onPressed: () => Navigator.pop(d, true),
+                                  child: const Text('Add separate session'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (another != true || !sheet.mounted || s.busy) {
+                            return;
+                          }
+                        }
                         await attempt(sheet, () async {
                           await s.log(
                             Activity(
@@ -1340,136 +1405,163 @@ class _HomeState extends State<Home> {
       isScrollControlled: true,
       builder: (c) => AnimatedBuilder(
         animation: s,
-        builder: (c, _) => SafeArea(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  title('Your space.', size: 30),
-                  SizedBox(height: 14),
-                  Primary(
-                    'Adjust my rhythm',
-                    icon: Icons.tune_rounded,
-                    onTap: s.busy
-                        ? null
-                        : () async {
-                            Navigator.pop(c);
-                            await showModalBottomSheet<void>(
-                              context: context,
-                              isScrollControlled: true,
-                              backgroundColor: card,
-                              builder: (_) => ProfileEditor(store: s),
-                            );
-                          },
-                  ),
-                  SizedBox(height: 24),
-                  title('Make it yours', size: 22),
-                  SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: themeAccents.entries
-                        .map(
-                          (entry) => ChoiceChip(
-                            label: Text(
-                              entry.key == 'lime'
-                                  ? 'Original'
-                                  : sentenceLabel(entry.key),
-                            ),
-                            avatar: Icon(
-                              Icons.circle,
-                              color: entry.value,
-                              size: 16,
-                            ),
-                            selected: s.themeKey == entry.key,
-                            selectedColor: accent(c),
-                            checkmarkColor: ink,
-                            labelStyle: TextStyle(
-                              color: s.themeKey == entry.key ? ink : white,
-                            ),
-                            onSelected: (_) => s.setTheme(entry.key),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                  SizedBox(height: 20),
-                  body(
-                    'Guest space: ${s.guestSpace}. Two spaces let you try a crew without passwords. Both are accessible to anyone using this browser.',
-                  ),
-                  TextButton.icon(
-                    icon: Icon(Icons.switch_account_outlined),
-                    label: Text(
-                      s.guestSpace == 'first'
-                          ? 'Use second guest space'
-                          : 'Back to first guest space',
+        builder: (c, _) => SheetPage(
+          label: 'Settings',
+          child: SafeArea(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    title('Your space.', size: 30),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: ProfileAvatar(
+                        name: s.profile!.name,
+                        photo: s.profile!.photo,
+                      ),
+                      title: Text(s.profile!.name),
+                      subtitle: const Text('Change profile photo'),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => ProfilePhotoScreen(store: s),
+                        ),
+                      ),
                     ),
-                    onPressed: s.busy
-                        ? null
-                        : () async {
-                            Navigator.pop(c);
-                            await attempt(context, s.switchGuestSpace);
-                          },
-                  ),
-                  SizedBox(height: 12),
-                  CompanionEntry(store: s),
-                  ExpansionTile(
-                    title: Text('Privacy and data'),
-                    children: [
-                      body(
-                        'Mode: ${s.online ? 'connected backend' : 'local demo'}\nWeekly goal: ${profile.goal} movement days\nTime zone: ${profile.zone}\nReflections stay private. Crew members see your name, activities and shared progress.',
-                      ),
-                      SizedBox(height: 14),
-                      body(
-                        s.online
-                            ? 'Access uses a guest token saved in this browser. Clearing browser storage loses access. Don’t use a shared browser for private reflections.'
-                            : 'Local mode stores progress in this browser only. Clearing browser storage removes it. Shared crews need a connection.',
-                      ),
-                      SizedBox(height: 14),
-                      body(
-                        'Guided activities are general suggestions, not personalized clinical or professional coaching. Take breaks and skip any movement that hurts.',
-                      ),
-                      SizedBox(height: 20),
-                    ],
-                  ),
-                  SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: s.busy
-                        ? null
-                        : () async {
-                            final yes = await showDialog<bool>(
-                              context: c,
-                              builder: (d) => AlertDialog(
-                                title: Text('Delete your data?'),
-                                content: Text(
-                                  s.online
-                                      ? 'This removes your server profile, activities, reflections and membership. It cannot be undone.'
-                                      : 'This clears your local profile and activities. It cannot be undone.',
-                                ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(d, false),
-                                    child: Text('Keep my data'),
-                                  ),
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(d, true),
-                                    child: Text('Delete'),
-                                  ),
-                                ],
+                    SizedBox(height: 14),
+                    Primary(
+                      'Adjust my rhythm',
+                      icon: Icons.tune_rounded,
+                      onTap: s.busy
+                          ? null
+                          : () async {
+                              Navigator.pop(c);
+                              await showModalBottomSheet<void>(
+                                context: context,
+                                isScrollControlled: true,
+                                backgroundColor: card,
+                                builder: (_) => ProfileEditor(store: s),
+                              );
+                            },
+                    ),
+                    SizedBox(height: 24),
+                    title('Make it yours', size: 22),
+                    SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: themeAccents.entries
+                          .map(
+                            (entry) => ChoiceChip(
+                              label: Text(
+                                entry.key == 'lime'
+                                    ? 'Original'
+                                    : sentenceLabel(entry.key),
                               ),
-                            );
-                            if (yes == true && c.mounted) {
-                              await attempt(c, () async {
-                                await s.reset();
-                                if (c.mounted) Navigator.pop(c);
-                              });
-                            }
-                          },
-                    child: Text('Delete my data and start fresh'),
-                  ),
-                ],
+                              avatar: Icon(
+                                Icons.circle,
+                                color: entry.value,
+                                size: 16,
+                              ),
+                              selected: s.themeKey == entry.key,
+                              selectedColor: accent(c),
+                              checkmarkColor: ink,
+                              labelStyle: TextStyle(
+                                color: s.themeKey == entry.key ? ink : white,
+                              ),
+                              onSelected: (_) => s.setTheme(entry.key),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                    SizedBox(height: 20),
+                    ExpansionTile(
+                      title: const Text('Preview tools'),
+                      subtitle: const Text(
+                        'Try a second guest on this browser',
+                      ),
+                      children: [
+                        body(
+                          'Guest space: ${s.guestSpace}. Two spaces let you try a crew without passwords. Both are accessible to anyone using this browser.',
+                        ),
+                        TextButton.icon(
+                          icon: Icon(Icons.switch_account_outlined),
+                          label: Text(
+                            s.guestSpace == 'first'
+                                ? 'Use second guest space'
+                                : 'Back to first guest space',
+                          ),
+                          onPressed: s.busy
+                              ? null
+                              : () async {
+                                  Navigator.pop(c);
+                                  await attempt(context, s.switchGuestSpace);
+                                },
+                        ),
+                        SizedBox(height: 12),
+                      ],
+                    ),
+                    CompanionEntry(store: s),
+                    ExpansionTile(
+                      title: Text('Privacy and data'),
+                      children: [
+                        body(
+                          'Mode: ${s.online ? 'connected backend' : 'local demo'}\nWeekly goal: ${profile.goal} movement days\nTime zone: ${profile.zone}\nReflections stay private. Crew members see your name, activities and shared progress.',
+                        ),
+                        SizedBox(height: 14),
+                        body(
+                          s.online
+                              ? 'Access uses a guest token saved in this browser. Clearing browser storage loses access. Don’t use a shared browser for private reflections.'
+                              : 'Local mode stores progress in this browser only. Clearing browser storage removes it. Shared crews need a connection.',
+                        ),
+                        SizedBox(height: 14),
+                        body(
+                          'Guided activities are general suggestions, not personalized clinical or professional coaching. Take breaks and skip any movement that hurts.',
+                        ),
+                        SizedBox(height: 20),
+                      ],
+                    ),
+                    SizedBox(height: 12),
+                    OutlinedButton(
+                      onPressed: s.busy
+                          ? null
+                          : () async {
+                              final yes = await showDialog<bool>(
+                                context: c,
+                                builder: (d) => AlertDialog(
+                                  title: Text('Delete your data?'),
+                                  content: Text(
+                                    s.online
+                                        ? 'This removes your server profile, activities, reflections and membership. It cannot be undone.'
+                                        : 'This clears your local profile and activities. It cannot be undone.',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(d, false),
+                                      child: Text('Keep my data'),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(d, true),
+                                      child: Text('Delete'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (yes == true && c.mounted) {
+                                await attempt(c, () async {
+                                  await s.reset();
+                                  if (c.mounted) Navigator.pop(c);
+                                });
+                              }
+                            },
+                      child: Text('Delete my data and start fresh'),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

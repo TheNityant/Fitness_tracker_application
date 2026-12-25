@@ -54,4 +54,4 @@ Amplify's independent Git build can finish before the backend release. Keep API/
 
 ## Verification boundary
 
-CI verifies Java tests, PostgreSQL migrations, both SAM templates, the container's CLI executable and the packaged HTTP API. It does not have an AWS account, so Amplify token issuance, Region availability, IAM policies, managed database TLS, Lambda invocation/cold start and paid Nebius replies require live acceptance. The Flutter build scripts are checked for shell syntax; their actual Amplify build-host execution is a deployment check.
+CI verifies Java tests, PostgreSQL migrations, both SAM templates, the container's CLI executable and the packaged HTTP API. It does not have an AWS account, so Amplify token issuance, Region availability, IAM policies, managed database TLS, Lambda invocation/cold start and paid Nebius replies require live acceptance. The Flutter install/build scripts run in CI using the pinned SDK; installing that SDK on the actual Amplify build host is a deployment check.

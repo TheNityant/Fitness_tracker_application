@@ -106,6 +106,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('4294967294'), 200);
     expect(find.text('4294967294'), findsOneWidget);
     expect(tester.takeException(), null);
     await tester.pumpWidget(const SizedBox());
@@ -506,6 +507,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Crew'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Sage (AI)'), 200);
     expect(find.text('Milo (AI)'), findsOneWidget);
     expect(find.text('Sage (AI)'), findsOneWidget);
     await tester.tap(find.text('Sage (AI)'));

@@ -170,7 +170,10 @@ class _ProfileEditorState extends State<ProfileEditor> {
                 isExpanded: true,
                 decoration: InputDecoration(labelText: 'Time zone'),
                 items: {...supportedZones, zone}
-                    .map((z) => DropdownMenuItem(value: z, child: Text(z)))
+                    .map(
+                      (z) =>
+                          DropdownMenuItem(value: z, child: Text(zoneLabel(z))),
+                    )
                     .toList(),
                 onChanged: saving ? null : (z) => setState(() => zone = z!),
               ),

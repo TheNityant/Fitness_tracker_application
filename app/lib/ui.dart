@@ -241,7 +241,7 @@ class _WelcomeState extends State<Welcome> {
               ),
               DropdownButtonFormField<String>(
                 initialValue: zone,
-                decoration: InputDecoration(labelText: 'Your time zone'),
+                decoration: InputDecoration(labelText: 'Time zone'),
                 isExpanded: true,
                 items:
                     [
@@ -253,7 +253,12 @@ class _WelcomeState extends State<Welcome> {
                           'Asia/Singapore',
                           'Australia/Sydney',
                         ]
-                        .map((z) => DropdownMenuItem(value: z, child: Text(z)))
+                        .map(
+                          (z) => DropdownMenuItem(
+                            value: z,
+                            child: Text(zoneLabel(z)),
+                          ),
+                        )
                         .toList(),
                 onChanged: (z) => setState(() => zone = z!),
               ),
@@ -766,7 +771,7 @@ class _HomeState extends State<Home> {
       body(
         sample
             ? 'Sample crew · Ari and Sam are fictional. Their activity is simulated; your own progress is real and local.'
-            : 'Everyone has their own goal. Every movement day helps. Crew week uses ${c['zone']}.',
+            : 'Everyone has their own goal. Every movement day helps. Crew week follows ${zoneLabel(c['zone'].toString())}.',
       ),
       SizedBox(height: 22),
       Panel(
@@ -1554,44 +1559,45 @@ class _HomeState extends State<Home> {
                           .toList(),
                     ),
                     SizedBox(height: 20),
-                    ExpansionTile(
-                      title: const Text('Preview tools'),
-                      subtitle: const Text(
-                        'Try a second guest on this browser',
-                      ),
-                      children: [
-                        body(
-                          'Guest space: ${s.guestSpace}. Two spaces let you try a crew without passwords. Both are accessible to anyone using this browser.',
+                    if (const bool.fromEnvironment('SHOW_PREVIEW_TOOLS'))
+                      ExpansionTile(
+                        title: const Text('Preview tools'),
+                        subtitle: const Text(
+                          'Try a second guest on this browser',
                         ),
-                        TextButton.icon(
-                          icon: Icon(Icons.switch_account_outlined),
-                          label: Text(
-                            s.guestSpace == 'first'
-                                ? 'Use second guest space'
-                                : 'Back to first guest space',
+                        children: [
+                          body(
+                            'Guest space: ${s.guestSpace}. Two spaces let you try a crew without passwords. Both are accessible to anyone using this browser.',
                           ),
-                          onPressed: s.busy
-                              ? null
-                              : () async {
-                                  Navigator.pop(c);
-                                  await attempt(context, s.switchGuestSpace);
-                                },
-                        ),
-                        SizedBox(height: 12),
-                      ],
-                    ),
+                          TextButton.icon(
+                            icon: Icon(Icons.switch_account_outlined),
+                            label: Text(
+                              s.guestSpace == 'first'
+                                  ? 'Use second guest space'
+                                  : 'Back to first guest space',
+                            ),
+                            onPressed: s.busy
+                                ? null
+                                : () async {
+                                    Navigator.pop(c);
+                                    await attempt(context, s.switchGuestSpace);
+                                  },
+                          ),
+                          SizedBox(height: 12),
+                        ],
+                      ),
                     CompanionEntry(store: s),
                     ExpansionTile(
                       title: Text('Privacy and data'),
                       children: [
                         body(
-                          'Mode: ${s.online ? 'connected backend' : 'local demo'}\nWeekly goal: ${profile.goal} movement days\nTime zone: ${profile.zone}\nReflections stay private. Crew members see your name, activities and shared progress.',
+                          'Weekly goal: ${profile.goal} movement days\nTime zone: ${zoneLabel(profile.zone)}\nReflections stay private. Crew members see your name, activities and shared progress.',
                         ),
                         SizedBox(height: 14),
                         body(
                           s.online
                               ? 'Access uses a guest token saved in this browser. Clearing browser storage loses access. Don’t use a shared browser for private reflections.'
-                              : 'Local mode stores progress in this browser only. Clearing browser storage removes it. Shared crews need a connection.',
+                              : 'Your progress is saved in this browser. Clearing browser storage removes it. Shared crews become available when the service is connected.',
                         ),
                         SizedBox(height: 14),
                         body(

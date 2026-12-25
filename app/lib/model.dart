@@ -242,3 +242,6 @@ class Milestone {
   final bool earned;
   const Milestone(this.id, this.title, this.description, this.earned);
 }
+
+String zoneLabel(String value) =>
+    value.replaceAll('_', ' ').replaceAll('/', ' / ');

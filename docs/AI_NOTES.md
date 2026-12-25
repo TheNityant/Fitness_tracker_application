@@ -6,7 +6,7 @@ ChatGPT inspected the original Habit Tracker source, compared branch contents, i
 
 Key instructions included: preserve the exact source before deletion; keep the original repository read-only; use a mobile layout even on desktop per the challenge; make friends and return-after-a-break central; and provide a runnable Flutter web build with deployment instructions.
 
-Activity timers use curated general movement suggestions. Optional companion conversations now call a configured OpenRouter or Gemini text model, and the web voice path uses Gemini Live. Unconfigured services show an unavailable state; no AI replies or friends are simulated. Connected crews use actual backend records. There is no wearable sync or exercise detection.
+Activity timers use curated general movement suggestions. Optional companion conversations now call a configured configured primary or Nebius Nemotron text model, and the web voice path uses Gemini Live. Unconfigured services show an unavailable state; no AI replies or friends are simulated. Connected crews use actual backend records. There is no wearable sync or exercise detection.
 
 ## Decisions and corrections to explain
 
@@ -37,3 +37,6 @@ The owner requested public Astryx/21st references and Unslop/Hallmark review met
 The implementation adds optional persisted accent themes, compact progress summaries, selectable day review, single-use crew invitations, member-only messages, and independently consented Milo/Sage AI histories. Gemini Live was chosen for the direct speech path to reduce separate STT/LLM/TTS integrations. OpenRouter remains a text option; native Gemini text supports a one-key local setup. No real provider credentials or paid live model calls were used during development. Provider HTTP fixtures, PCM/protocol tests and actual Flutter raster captures are verification artifacts, not evidence of live speech quality or health coaching accuracy.
 
 A fresh-context review identified day/navigation semantics, controls buried in Settings, keyboard-hidden errors and reply discovery. Those were addressed in the functionality pass. CI also caught a truncated published UI file; its full content was restored and its Git blob hash compared with the locally analysed file. This is recorded rather than concealed as a clean first attempt.
+
+
+The user subsequently replaced Gemini text fallback with Nebius Token Factory `nvidia/Nemotron-3_5-Lightning`. The backend now uses Nebius alone when no primary is configured, or once on transient primary failure. Gemini remains voice-only. Fixtures cover exact model/auth/history, bounded fallback and failure behavior; no live Nebius request is claimed.

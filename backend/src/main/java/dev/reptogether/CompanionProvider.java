@@ -2,6 +2,8 @@ package dev.reptogether;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.server.ResponseStatusException;
 import static org.springframework.http.HttpStatus.*;
@@ -9,41 +11,50 @@ import java.util.*;
 import java.time.Instant;
 @Service
 public class CompanionProvider {
-  private final String key,model,url,geminiKey,geminiModel,geminiBase,liveModel;
+  private final String key,model,url,nebiusKey,nebiusModel,nebiusUrl,geminiKey,geminiBase,liveModel;
   private final RestClient client;
   public CompanionProvider(@Value("${COMPANION_API_KEY:}") String key,@Value("${COMPANION_MODEL:}") String model,
       @Value("${COMPANION_URL:https://openrouter.ai/api/v1/chat/completions}") String url,
-      @Value("${GEMINI_API_KEY:}") String geminiKey,@Value("${GEMINI_TEXT_MODEL:}") String geminiModel,
+      @Value("${NEBIUS_API_KEY:}") String nebiusKey,
+      @Value("${NEBIUS_MODEL:nvidia/Nemotron-3_5-Lightning}") String nebiusModel,
+      @Value("${NEBIUS_URL:https://api.tokenfactory.nebius.com/v1/chat/completions}") String nebiusUrl,
+      @Value("${GEMINI_API_KEY:}") String geminiKey,
       @Value("${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta}") String geminiBase,
       @Value("${GEMINI_LIVE_MODEL:gemini-live-1}") String liveModel) {
-    this.key=key;this.model=model;this.url=url;this.geminiKey=geminiKey;this.geminiModel=geminiModel;this.geminiBase=geminiBase.replaceAll("/+$","");this.liveModel=liveModel;
+    this.key=key;this.model=model;this.url=url;this.nebiusKey=nebiusKey;this.nebiusModel=nebiusModel;this.nebiusUrl=nebiusUrl;
+    this.geminiKey=geminiKey;this.geminiBase=geminiBase.replaceAll("/+$","");this.liveModel=liveModel;
     var factory=new SimpleClientHttpRequestFactory();factory.setConnectTimeout(3000);factory.setReadTimeout(10000);
     client=RestClient.builder().requestFactory(factory).build();
   }
-  public boolean available(){return (!key.isBlank()&&!model.isBlank())||(!geminiKey.isBlank()&&!geminiModel.isBlank());}
+  private boolean primaryReady(){return !key.isBlank()&&!model.isBlank();}
+  private boolean nebiusReady(){return !nebiusKey.isBlank()&&!nebiusModel.isBlank();}
+  public boolean available(){return primaryReady()||nebiusReady();}
   public boolean voiceAvailable(){return !geminiKey.isBlank()&&!liveModel.isBlank();}
-  public String textProvider(){return !key.isBlank()&&!model.isBlank()?(url.contains("integrate.api.nvidia.com/")?"NVIDIA Nemotron":url.contains("openrouter.ai/")?"OpenRouter":"Configured text provider"):"Gemini";}
+  public String textProvider(){
+    if(!primaryReady())return nebiusReady()?"Nebius Nemotron":"Unavailable";
+    String name=url.startsWith("https://integrate.api.nvidia.com/")?"NVIDIA Nemotron":url.startsWith("https://openrouter.ai/")?"OpenRouter":url.startsWith("https://api.tokenfactory.nebius.com/")?"Nebius Nemotron":"Configured text provider";
+    return name+(nebiusReady()?" (Nebius fallback)":"");
+  }
   public String reply(String system,List<Map<String,String>> messages) {
-    if(!available())throw new ResponseStatusException(SERVICE_UNAVAILABLE,"The text companion is not configured yet.");
+    if(!available())throw new ResponseStatusException(SERVICE_UNAVAILABLE,"The text companion needs server-side Nebius or primary provider configuration.");
     try {
-      String answer;
-      if(!key.isBlank()&&!model.isBlank()) {
-        var prompt=new ArrayList<Map<String,String>>();prompt.add(Map.of("role","system","content",system));prompt.addAll(messages);
-        var payload=new HashMap<String,Object>();payload.put("model",model);payload.put("messages",prompt);payload.put("max_tokens",500);payload.put("stream",false);
-        if(url.startsWith("https://integrate.api.nvidia.com/") && model.contains("nemotron-3.5-lightning"))payload.put("chat_template_kwargs",Map.of("enable_thinking",false));
-        var response=client.post().uri(url).header("Authorization","Bearer "+key).body(payload).retrieve().body(Map.class);
-        var choice=(Map<?,?>)((List<?>)response.get("choices")).getFirst();answer=((Map<?,?>)choice.get("message")).get("content").toString();
-      }else {
-        if(!geminiModel.matches("[A-Za-z0-9._-]{1,100}"))throw new IllegalStateException();
-        var contents=messages.stream().map(m->Map.of("role",m.get("role").equals("assistant")?"model":"user","parts",List.of(Map.of("text",m.get("content"))))).toList();
-        var response=client.post().uri(geminiBase+"/models/"+geminiModel+":generateContent").header("x-goog-api-key",geminiKey)
-          .body(Map.of("systemInstruction",Map.of("parts",List.of(Map.of("text",system))),"contents",contents,"generationConfig",Map.of("maxOutputTokens",500))).retrieve().body(Map.class);
-        var candidate=(Map<?,?>)((List<?>)response.get("candidates")).getFirst();var parts=(List<?>)((Map<?,?>)candidate.get("content")).get("parts");
-        var text=new StringBuilder();for(var part:parts){Object value=((Map<?,?>)part).get("text");if(value!=null)text.append(value);}
-        answer=text.toString();
+      if(primaryReady()) {
+        try {return completion(key,model,url,system,messages);}
+        catch(RestClientResponseException e) {
+          if(!nebiusReady() || !(e.getStatusCode().value()==429 || e.getStatusCode().is5xxServerError()))throw e;
+        }catch(ResourceAccessException e){if(!nebiusReady())throw e;}
       }
-      if(answer.isBlank()||answer.length()>10000)throw new IllegalStateException();return answer;
+      return completion(nebiusKey,nebiusModel,nebiusUrl,system,messages);
     }catch(Exception e){throw new ResponseStatusException(BAD_GATEWAY,"The companion could not reply. Your saved conversation is unchanged. Try again.");}
+  }
+  private String completion(String apiKey,String selectedModel,String endpoint,String system,List<Map<String,String>> messages) {
+    var prompt=new ArrayList<Map<String,String>>();prompt.add(Map.of("role","system","content",system));prompt.addAll(messages);
+    var payload=new HashMap<String,Object>();payload.put("model",selectedModel);payload.put("messages",prompt);payload.put("max_tokens",500);payload.put("stream",false);
+    if(selectedModel.equals("nvidia/Nemotron-3_5-Lightning") || (endpoint.startsWith("https://integrate.api.nvidia.com/") && selectedModel.contains("nemotron-3.5-lightning")))payload.put("chat_template_kwargs",Map.of("enable_thinking",false));
+    var response=client.post().uri(endpoint).header("Authorization","Bearer "+apiKey).body(payload).retrieve().body(Map.class);
+    var choice=(Map<?,?>)((List<?>)response.get("choices")).getFirst();Object content=((Map<?,?>)choice.get("message")).get("content");
+    if(!(content instanceof String answer)||answer.isBlank()||answer.length()>10000)throw new IllegalStateException("Unusable companion reply");
+    return answer;
   }
   public Map<String,Object> liveToken(String system) {
     if(!voiceAvailable())throw new ResponseStatusException(SERVICE_UNAVAILABLE,"Live voice needs the server's Gemini API configuration.");

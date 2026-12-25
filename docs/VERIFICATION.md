@@ -59,3 +59,7 @@ The Actions workflow now accepts a public API URL, validates it, compiles it int
 Changes address the user's reported touching wrapped controls, missing Settings back action, ambiguous repeated manual logs and undifferentiated conversations. New behavior includes per-owner crew deletion/transfer and profile thumbnail persistence. PostgreSQL smoke coverage exercises crew ownership and deletion in addition to migration startup. Provider fixtures exercise the compatible text adapter with history and bearer authentication. Actual user feedback is the source of these fixes; new Flutter captures include preferences and a synthetic conversation for layout review.
 
 Use the current commit's Actions run for pass/failure status. A physical browser file-picker upload/cancel, real provider calls, audio quality and deployed two-device acceptance are still open. The AssemblyAI/Nemotron chained voice and food-image features are documented alternatives/future scope, not working features in this release.
+
+## Nebius text fallback change
+
+Gemini text selection is removed. Nebius Token Factory uses the exact `nvidia/Nemotron-3_5-Lightning` model with server-side credentials, saved context and nonstreaming replies. Fixtures cover sole-provider operation, transient-primary fallback, successful primary, authentication/request rejection and a failed fallback. Gemini Live voice remains separately configured. Current Actions is authoritative for test/release status; live Nebius entitlement/inference remains unverified.

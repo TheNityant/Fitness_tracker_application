@@ -116,36 +116,46 @@ Crew invitations are single-use. After one new member joins, their membership pe
 
 Milo (movement/motivation) and Sage (rest, sleep and everyday food) are clearly identified AI companions. Each has independent opt-in consent and saved history. Find them in Crew or Settings. They never receive reflections or crew messages automatically.
 
-### Local Gemini setup: one key for text and live voice
+### Local Nebius text setup
 
-Use JDK 21. In your local backend terminal or IDE environment only, set:
+The text fallback is **Nebius Token Factory**, using the exact model `nvidia/Nemotron-3_5-Lightning`. Gemini is no longer a text provider. With no COMPANION primary configured, Nebius handles all text replies.
+
+In the backend terminal (JDK 21):
 
 ```powershell
-$env:GEMINI_API_KEY="YOUR_GEMINI_KEY"
-$env:GEMINI_TEXT_MODEL="YOUR_AVAILABLE_TEXT_MODEL"
-$env:GEMINI_LIVE_MODEL="gemini-live-1"
+$env:NEBIUS_API_KEY="YOUR_NEBIUS_TOKEN_FACTORY_KEY"
+$env:NEBIUS_MODEL="nvidia/Nemotron-3_5-Lightning"
+$env:NEBIUS_URL="https://api.tokenfactory.nebius.com/v1/chat/completions"
 cd backend
 .\mvnw.cmd spring-boot:run
 ```
 
-Choose a text-model identifier available to your account (without `models/`). Live defaults to `gemini-live-1`; override it with an available model that supports the documented BidiGenerateContent audio protocol. Model availability and billing must be checked on your provider account. Do not commit keys, put them in Flutter or send them in chat.
+The model and endpoint above are also the defaults. This requires a Nebius **Token Factory API key**, not an NVIDIA-hosted API key or Nebius Cloud IAM token. Keep it server-side and never commit it or put it in Flutter. Check that the model is available to your account.
 
-Then run the frontend in another terminal:
+Run the frontend in another terminal:
 
 ```powershell
 cd app
 flutter run -d edge --web-port 5300 --dart-define=API_BASE_URL=http://localhost:8080/api
 ```
 
-Open Milo or Sage, enable that conversation, then choose Start voice conversation. Grant microphone permission. Audio and saved conversation context go to Gemini; voice turns are saved to the selected guest/persona. Read last reply speaks the latest answer without opening the microphone. End voice stops recording, closes the connection and clears queued playback. Voice stops on route disposal or connection errors. Native apps currently get text only; this voice transport targets the web submission.
+Open Milo or Sage and enable that conversation. Each retains its separate saved context and consent. Existing histories are preserved. Requests explicitly use nonstreaming chat completions and disable thinking for the selected Lightning model; only the answer content is used.
 
-Calls are bounded to five minutes and token issuance has a ten-second cooldown. Start a fresh call to continue with saved transcripts. Provider connection limits can end a call earlier. There is no promise of unlimited memory: chat messages are capped at 2,000 characters, replies/transcripts at 10,000 and total restored context at 60,000 characters. The app asks to clear/start fresh rather than silently dropping earlier turns. Failed voice transcript saves are kept locally per guest/persona and retried before another call. Clearing the conversation deletes saved/queued turns and disables consent; provider retention follows its own policy. Turn off blocks new requests; End voice terminates an already active call.
+### Optional primary and Nebius fallback
 
-Microphone capture requires HTTPS or localhost and a supported AudioWorklet/Web Audio browser. Live voice/model quality, microphone permissions, interruption behavior and physical-device playback still need testing with real credentials. CI checks fixtures, codecs, provider HTTP contracts and UI layout; it does not make live paid model calls.
+COMPANION_API_KEY, COMPANION_MODEL and COMPANION_URL still configure an optional primary (OpenRouter or another compatible endpoint). When it is present, a 429, 5xx or network/timeout failure can make **one** Nebius fallback request using the same system prompt and full saved context. Primary success makes no fallback call. Authentication/permission errors and malformed requests do not silently change providers. If Nebius also fails, the request returns an error without appending a fabricated conversation turn.
 
-### Existing OpenRouter text configuration
+To use Nebius exclusively after previously setting NVIDIA/OpenRouter variables, remove COMPANION_API_KEY and COMPANION_MODEL from the backend process environment and restart. The companion request budget allows time for the two bounded attempts. Provider labels identify the configured primary/fallback chain, not a claim about which service generated a particular earlier reply.
 
-COMPANION_API_KEY and COMPANION_MODEL still configure the OpenRouter text path. When both are set, it takes precedence for text replies. Gemini voice remains separate and requires GEMINI_API_KEY. Leave the OpenRouter fields unset for the one-key Gemini setup above. COMPANION_URL and GEMINI_BASE_URL are server-only provider/test overrides; never accept them from a frontend request. Production defaults use HTTPS. Use provider budget/rate limits before enabling public AI access.
+### Existing live voice transport
+
+Gemini Live remains a separate optional **voice** integration, enabled by GEMINI_API_KEY and GEMINI_LIVE_MODEL. It is not used as a text fallback. Set the voice key in the same backend environment and restart if you want voice. This change does not route microphone audio through Nebius or implement an AssemblyAI/Nemotron speech pipeline.
+
+Open Milo or Sage, enable that conversation, then choose Start voice conversation. Grant microphone permission. Audio and saved conversation context go to Gemini; voice turns are saved to the selected guest/persona. Read last reply speaks the latest answer without opening the microphone. End voice stops recording, closes the connection and clears queued playback. Voice stops on route disposal or connection errors. Native apps currently get text only.
+
+Calls are bounded to five minutes with a ten-second token cooldown. Questions are capped at 2,000 characters, replies/transcripts at 10,000 and restored context at 60,000 characters. The app asks to clear/start fresh rather than silently dropping earlier turns. Failed voice transcript saves are queued locally per guest/persona for retry. Clearing deletes saved/queued turns and disables consent; provider retention follows its own policy.
+
+Microphone capture requires HTTPS or localhost and a supported Web Audio browser. Real provider access, speech quality and device permissions still need testing with credentials; CI uses HTTP fixtures and codecs, not paid live calls.
 
 Duration presets are 5/10/20 for convenience. Custom time accepts positive whole minutes within the database integer range (2,147,483,647), with no 60/180-minute product cap. Forward Flyway migrations update existing databases without editing the original migrations.
 
@@ -165,11 +175,11 @@ The crew creator can **Delete crew for everyone**, removing its messages/invites
 
 ## Enable Milo and Sage
 
-Run API mode and configure a backend text provider using the Gemini instructions above or Nemotron below. Open **Crew → Milo (AI) → Allow AI conversation**, then return and enable **Sage (AI)** in the same way. Both can stay enabled, with separate histories and consent; enabling one does not silently enable the other. Type into the composer. Voice controls appear only when the backend also has Gemini Live configured. They use Gemini, even if text uses Nemotron. Restart the backend after changing its environment.
+Run API mode and configure a backend text provider using the Nebius instructions above. Open **Crew → Milo (AI) → Allow AI conversation**, then return and enable **Sage (AI)** in the same way. Both can stay enabled, with separate histories and consent; enabling one does not silently enable the other. Type into the composer. Voice controls appear only when the backend also has Gemini Live configured. They use Gemini, even if text uses Nemotron. Restart the backend after changing its environment.
 
 A root `.env` is read by Docker Compose; `mvnw spring-boot:run` does not automatically load that file. For Maven, set the variables in the same PowerShell terminal used to start the backend, or configure the IDE run environment. Keep keys off Git and out of Flutter.
 
-### Nemotron text with the existing saved contexts
+### Alternative direct NVIDIA primary (optional)
 
 The OpenAI-compatible text adapter can use NVIDIA's hosted endpoint. In the backend terminal:
 
@@ -181,7 +191,7 @@ cd backend
 .\mvnw.cmd spring-boot:run
 ```
 
-Use a model your account can access; the identifier above is an official NVIDIA example, not a promise of account entitlement. The UI identifies the NVIDIA endpoint correctly. Server fixtures verify bearer authentication and complete stored user/assistant turn forwarding; no real NVIDIA request was made. This text path takes precedence over Gemini text when both key/model are set. Gemini Live remains a separate optional voice path.
+Use a model your account can access; the identifier above is an official NVIDIA example, not a promise of account entitlement. The UI identifies the NVIDIA endpoint correctly. Server fixtures verify bearer authentication and complete stored user/assistant turn forwarding; no real NVIDIA request was made. This optional primary takes precedence over Nebius and uses Nebius as the configured fallback for transient failures. Gemini Live remains a separate optional voice path.
 
 ### AssemblyAI and image analysis: architecture, not enabled integrations
 
@@ -199,3 +209,5 @@ Official references checked 25 December 2026:
 The workflow can deploy from `main` after both test jobs pass: API image → existing AWS ECS Express service → health/CORS check → static Vercel release. Both deployment jobs are disabled until their account setup and enable variables are configured. See [automatic release setup](docs/LAUNCH.md#8-automatic-releases-from-main). Passing CI is not a claim that a public URL exists.
 
 The current screen-by-screen frontend assessment, priorities and public-device acceptance checklist are in [UI_REVIEW.md](docs/UI_REVIEW.md). No major UI rewrite is introduced during deployment setup.
+
+Nebius references: https://docs.tokenfactory.nebius.com/quickstart and https://github.com/nebius/token-factory-cookbook/tree/main/models/nemotron. The exact requested ID is `nvidia/Nemotron-3_5-Lightning`; casing and the underscore are intentional. No live Nebius inference was performed during this change.

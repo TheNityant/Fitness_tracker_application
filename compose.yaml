@@ -20,8 +20,10 @@ services:
       DB_USER: fitness
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_TEXT_MODEL: ${GEMINI_TEXT_MODEL:-}
       GEMINI_LIVE_MODEL: ${GEMINI_LIVE_MODEL:-gemini-live-1}
+      NEBIUS_API_KEY: ${NEBIUS_API_KEY:-}
+      NEBIUS_MODEL: ${NEBIUS_MODEL:-nvidia/Nemotron-3_5-Lightning}
+      NEBIUS_URL: ${NEBIUS_URL:-https://api.tokenfactory.nebius.com/v1/chat/completions}
       COMPANION_API_KEY: ${COMPANION_API_KEY:-}
       COMPANION_MODEL: ${COMPANION_MODEL:-}
       COMPANION_URL: ${COMPANION_URL:-https://openrouter.ai/api/v1/chat/completions}

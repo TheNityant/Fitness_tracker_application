@@ -31,8 +31,12 @@ class FitnessApi {
       final request = http.Request(method, Uri.parse('$base$path'))
         ..headers.addAll(headers);
       if (body != null) request.body = jsonEncode(body);
+      final replyTimeout =
+          method == 'POST' && path.split('?').first == '/companion'
+          ? const Duration(seconds: 35)
+          : const Duration(seconds: 15);
       final response = await http.Response.fromStream(
-        await client.send(request).timeout(const Duration(seconds: 15)),
+        await client.send(request).timeout(replyTimeout),
       ).timeout(const Duration(seconds: 15));
       if (response.statusCode < 200 || response.statusCode >= 300) {
         String message =

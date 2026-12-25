@@ -367,7 +367,7 @@ class _CompanionScreenState extends State<CompanionScreen> {
                 padding: const EdgeInsets.all(20),
                 children: [
                   body(
-                    'AI can make mistakes. General wellbeing ideas, not medical advice. Only this conversation is shared with the configured AI provider; reflections and crew data stay excluded.',
+                    'AI can make mistakes. General wellbeing ideas, not medical advice. Only this conversation is shared with the configured text providers, including fallback; reflections, profile photos and crew data stay excluded.',
                   ),
                   if (!widget.store.online)
                     body(
@@ -387,10 +387,12 @@ class _CompanionScreenState extends State<CompanionScreen> {
                     ),
                   if (widget.store.online && data['available'] == false)
                     body('Text replies are not configured yet.'),
-                  if (widget.store.online && data['voiceAvailable'] == true)
+                  if (widget.store.online && data['available'] == true)
                     body(
-                      'Voice uses Gemini. Text uses ${data['provider'] ?? 'the configured provider'}.',
+                      'Text uses ${data['provider'] ?? 'the configured provider'}.',
                     ),
+                  if (widget.store.online && data['voiceAvailable'] == true)
+                    body('Voice uses Gemini Live.'),
                   if (data['enabled'] == true &&
                       data['voiceAvailable'] == true &&
                       voice.supported)

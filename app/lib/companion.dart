@@ -366,8 +366,19 @@ class _CompanionScreenState extends State<CompanionScreen> {
                 controller: scroll,
                 padding: const EdgeInsets.all(20),
                 children: [
-                  body(
-                    'AI can make mistakes. General wellbeing ideas, not medical advice. Only this conversation is shared with the configured text providers, including fallback; reflections, profile photos and crew data stay excluded.',
+                  const Text(
+                    'AI companion · General wellbeing support',
+                    style: TextStyle(color: muted, fontSize: 12),
+                  ),
+                  ExpansionTile(
+                    key: const PageStorageKey('companion-privacy'),
+                    tilePadding: EdgeInsets.zero,
+                    title: const Text('Privacy and limitations'),
+                    children: [
+                      body(
+                        'AI can make mistakes and does not provide medical advice. Only this conversation is shared with the configured text providers, including fallback. Reflections, profile photos and crew data stay excluded. Images are not sent or interpreted.',
+                      ),
+                    ],
                   ),
                   if (!widget.store.online)
                     body(
@@ -503,6 +514,41 @@ class _CompanionScreenState extends State<CompanionScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if ((data['turns'] as List? ?? []).isEmpty &&
+                        data['enabled'] == true &&
+                        data['available'] == true &&
+                        !voiceActive)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final suggestion
+                                in widget.persona == 'move'
+                                    ? [
+                                        'I have five minutes',
+                                        'Help me start again',
+                                      ]
+                                    : [
+                                        'Help me wind down',
+                                        'A balanced meal idea',
+                                      ])
+                              ActionChip(
+                                label: Text(suggestion),
+                                onPressed: busy
+                                    ? null
+                                    : () {
+                                        text.text = suggestion;
+                                        text.selection =
+                                            TextSelection.collapsed(
+                                              offset: text.text.length,
+                                            );
+                                      },
+                              ),
+                          ],
+                        ),
+                      ),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [

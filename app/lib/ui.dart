@@ -7,6 +7,7 @@ import 'store.dart';
 import 'design.dart';
 import 'profile_editor.dart';
 import 'journey_cards.dart';
+import 'ambient.dart';
 import 'companion.dart';
 import 'profile_photo.dart';
 
@@ -333,105 +334,114 @@ class _HomeState extends State<Home> {
   Future<void> _refresh() => attempt(context, () => s.refresh());
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      bottom: false,
-      child: RefreshIndicator(
-        onRefresh: _refresh,
-        child: AnimatedSwitcher(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : Duration(milliseconds: 180),
-          transitionBuilder: (child, animation) =>
-              FadeTransition(opacity: animation, child: child),
-          child: ListView(
-            key: PageStorageKey('home-tab-$tab'),
-            primary: false,
-            physics: AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(24, 20, 24, 30),
-            children: [
-              Row(
+    body: Stack(
+      children: [
+        const Positioned.fill(child: AmbientStars()),
+        SafeArea(
+          bottom: false,
+          child: RefreshIndicator(
+            onRefresh: _refresh,
+            child: AnimatedSwitcher(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : Duration(milliseconds: 180),
+              transitionBuilder: (child, animation) =>
+                  FadeTransition(opacity: animation, child: child),
+              child: ListView(
+                key: PageStorageKey('home-tab-$tab'),
+                primary: false,
+                physics: AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(24, 20, 24, 30),
                 children: [
-                  Icon(Icons.blur_on_rounded, color: accent(context), size: 25),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'reptogether',
-                      textScaler: TextScaler.noScaling,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -.7,
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.blur_on_rounded,
+                        color: accent(context),
+                        size: 25,
+                      ),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'reptogether',
+                          textScaler: TextScaler.noScaling,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -.7,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Settings and privacy',
+                        onPressed: _settings,
+                        icon: ProfileAvatar(
+                          name: s.profile!.name,
+                          photo: s.profile!.photo,
+                          radius: 17,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (s.error != null)
+                    Padding(
+                      padding: EdgeInsets.only(top: 12),
+                      child: Panel(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.cloud_off_rounded,
+                              color: Color(0xFFFFC59A),
+                              size: 22,
+                            ),
+                            SizedBox(height: 10),
+                            Text(
+                              s.error!,
+                              style: TextStyle(
+                                color: Color(0xFFFFC59A),
+                                height: 1.5,
+                              ),
+                            ),
+                            SizedBox(height: 8),
+                            body(
+                              s.sessionUnavailable
+                                  ? 'Your cached history is still visible. Start a new guest only if you want to clear this device’s cached session.'
+                                  : 'Your saved history stays on screen. Retry when your connection is back.',
+                            ),
+                            TextButton(
+                              onPressed: s.busy
+                                  ? null
+                                  : s.sessionUnavailable
+                                  ? _replaceSession
+                                  : _refresh,
+                              child: Text(
+                                s.sessionUnavailable
+                                    ? 'Start a new guest'
+                                    : 'Retry connection',
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Settings and privacy',
-                    onPressed: _settings,
-                    icon: ProfileAvatar(
-                      name: s.profile!.name,
-                      photo: s.profile!.photo,
-                      radius: 17,
+                  if (s.busy)
+                    Padding(
+                      padding: EdgeInsets.only(top: 12),
+                      child: LinearProgressIndicator(minHeight: 2),
                     ),
-                  ),
+                  SizedBox(height: 28),
+                  ...switch (tab) {
+                    0 => _today(),
+                    1 => _crew(),
+                    _ => _progress(),
+                  },
                 ],
               ),
-              if (s.error != null)
-                Padding(
-                  padding: EdgeInsets.only(top: 12),
-                  child: Panel(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.cloud_off_rounded,
-                          color: Color(0xFFFFC59A),
-                          size: 22,
-                        ),
-                        SizedBox(height: 10),
-                        Text(
-                          s.error!,
-                          style: TextStyle(
-                            color: Color(0xFFFFC59A),
-                            height: 1.5,
-                          ),
-                        ),
-                        SizedBox(height: 8),
-                        body(
-                          s.sessionUnavailable
-                              ? 'Your cached history is still visible. Start a new guest only if you want to clear this device’s cached session.'
-                              : 'Your saved history stays on screen. Retry when your connection is back.',
-                        ),
-                        TextButton(
-                          onPressed: s.busy
-                              ? null
-                              : s.sessionUnavailable
-                              ? _replaceSession
-                              : _refresh,
-                          child: Text(
-                            s.sessionUnavailable
-                                ? 'Start a new guest'
-                                : 'Retry connection',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              if (s.busy)
-                Padding(
-                  padding: EdgeInsets.only(top: 12),
-                  child: LinearProgressIndicator(minHeight: 2),
-                ),
-              SizedBox(height: 28),
-              ...switch (tab) {
-                0 => _today(),
-                1 => _crew(),
-                _ => _progress(),
-              },
-            ],
+            ),
           ),
         ),
-      ),
+      ],
     ),
     bottomNavigationBar: SafeArea(
       top: false,

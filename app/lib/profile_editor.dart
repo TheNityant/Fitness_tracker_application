@@ -62,14 +62,10 @@ class _ProfileEditorState extends State<ProfileEditor> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              eyebrow('MAKE ROOM FOR REAL LIFE'),
-              SizedBox(height: 12),
-              title('Your rhythm can change.', size: 29),
-              SizedBox(height: 12),
               body(
-                'Adjust the plan, keep the progress. Your history and earned milestones stay with you.',
+                'Update your plan. Saved activities and milestones stay with you.',
               ),
-              SizedBox(height: 22),
+              const SizedBox(height: 20),
               TextFormField(
                 controller: name,
                 maxLength: 40,

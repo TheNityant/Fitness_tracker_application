@@ -115,7 +115,12 @@ void main() {
       );
       await tester.pumpWidget(RepTogetherApp(store: s, useFonts: false));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Already moved? Log it here'));
+      await tester.scrollUntilVisible(
+        find.text('Already moved? Log it here'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Already moved? Log it here'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Save my move'));

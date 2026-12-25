@@ -1128,7 +1128,7 @@ class _HomeState extends State<Home> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    title('You moved. That counts.', size: 26),
+                    title('Log an activity', size: 26),
                     SizedBox(height: 12),
                     body(
                       'Today or a day you forgot to log. This is self-reported, not synced from a wearable.',
@@ -1415,7 +1415,6 @@ class _HomeState extends State<Home> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    title('Your space.', size: 30),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: ProfileAvatar(

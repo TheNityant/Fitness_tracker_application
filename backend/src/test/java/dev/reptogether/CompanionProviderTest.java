@@ -27,7 +27,7 @@ class CompanionProviderTest {
     try {
       var provider=new CompanionProvider("fixture-key","nvidia/test","http://127.0.0.1:"+server.getAddress().getPort()+"/chat/completions","","","","");
       assertThat(provider.reply("You are AI",List.of(Map.of("role","user","content","Earlier turn"),Map.of("role","assistant","content","Earlier answer"),Map.of("role","user","content","New turn")))).isEqualTo("Try a gentle start.");
-      assertThat(auth.get()).isEqualTo("Bearer fixture-key");assertThat(request.get()).contains("Earlier turn","Earlier answer","New turn","nvidia/test");
+      assertThat(auth.get()).isEqualTo("Bearer fixture-key");assertThat(request.get()).contains("Earlier turn","Earlier answer","New turn","nvidia/test","\"stream\":false");
       var named=new CompanionProvider("fixture-key","nvidia/test","https://integrate.api.nvidia.com/v1/chat/completions","","","","");
       assertThat(named.textProvider()).isEqualTo("NVIDIA Nemotron");assertThat(named.voiceAvailable()).isFalse();
     }finally{server.stop(0);}

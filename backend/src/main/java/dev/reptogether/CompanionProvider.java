@@ -29,7 +29,9 @@ public class CompanionProvider {
       String answer;
       if(!key.isBlank()&&!model.isBlank()) {
         var prompt=new ArrayList<Map<String,String>>();prompt.add(Map.of("role","system","content",system));prompt.addAll(messages);
-        var response=client.post().uri(url).header("Authorization","Bearer "+key).body(Map.of("model",model,"messages",prompt,"max_tokens",500)).retrieve().body(Map.class);
+        var payload=new HashMap<String,Object>();payload.put("model",model);payload.put("messages",prompt);payload.put("max_tokens",500);payload.put("stream",false);
+        if(url.startsWith("https://integrate.api.nvidia.com/") && model.contains("nemotron-3.5-lightning"))payload.put("chat_template_kwargs",Map.of("enable_thinking",false));
+        var response=client.post().uri(url).header("Authorization","Bearer "+key).body(payload).retrieve().body(Map.class);
         var choice=(Map<?,?>)((List<?>)response.get("choices")).getFirst();answer=((Map<?,?>)choice.get("message")).get("content").toString();
       }else {
         if(!geminiModel.matches("[A-Za-z0-9._-]{1,100}"))throw new IllegalStateException();

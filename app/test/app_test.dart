@@ -178,6 +178,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, 'Updated name');
     await tester.tap(find.text('Mobility'));
+    await tester.ensureVisible(find.byTooltip('Fewer movement days'));
     await tester.tap(find.byTooltip('Fewer movement days'));
     await tester.ensureVisible(find.text('Save my preferences'));
     await tester.tap(find.text('Save my preferences'));

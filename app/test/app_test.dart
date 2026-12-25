@@ -510,6 +510,8 @@ void main() {
     await tester.scrollUntilVisible(find.text('Sage (AI)'), 200);
     expect(find.text('Milo (AI)'), findsOneWidget);
     expect(find.text('Sage (AI)'), findsOneWidget);
+    await tester.ensureVisible(find.text('Sage (AI)'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sage (AI)'));
     await tester.pumpAndSettle();
     expect(

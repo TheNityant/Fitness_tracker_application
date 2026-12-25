@@ -1130,6 +1130,7 @@ class _HomeState extends State<Home> {
         '${stats.milestones.where((m) => m.earned).length} EARNED',
       ),
       ExpansionTile(
+        key: const PageStorageKey('progress-milestones'),
         title: const Text('View milestones'),
         children: [MilestoneGrid(stats: stats)],
       ),

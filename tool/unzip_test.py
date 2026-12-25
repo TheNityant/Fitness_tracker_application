@@ -1,4 +1,7 @@
 import importlib.util
+import os
+import shutil
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -53,6 +56,42 @@ class BootstrapZipTests(unittest.TestCase):
             self.assertEqual(data.stat().st_mode & 0o777, 0o600)
             with self.assertRaises(ValueError):
                 helper.normalize([str(root), '-delete'])
+
+
+
+    def test_minimal_host_path_without_unzip_find_or_which(self):
+        # Exercise the actual preflight and all three generated executables, no Flutter or network.
+        source = Path(__file__).resolve().parent
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'tool').mkdir()
+            for name in ['ensure-unzip.sh', 'unzip.py', 'find.py', 'which.py']:
+                shutil.copyfile(source / name, root / 'tool' / name)
+            binaries = root / 'bin'
+            binaries.mkdir()
+            required = 'python3 bash git curl mkdir cp chmod rm mv uname dirname basename readlink sed grep head tail tr cat touch sleep'.split()
+            for name in required:
+                executable = shutil.which(name)
+                self.assertIsNotNone(executable, name)
+                (binaries / name).symlink_to(executable)
+            archive = root / 'fixture.zip'
+            entry = zipfile.ZipInfo('sdk/bin/dart')
+            entry.external_attr = 0o100700 << 16
+            with zipfile.ZipFile(archive, 'w') as bundle:
+                bundle.writestr(entry, 'fixture')
+            command = r"""set -euo pipefail
+source tool/ensure-unzip.sh
+which -a python3
+if which definitely_missing_test_binary; then exit 1; fi
+unzip -o -q fixture.zip -d extracted
+find extracted -type d -exec chmod 755 {} \;
+find extracted -type f -perm /u+x -exec chmod a+x,a+r {} \;
+"""
+            completed = subprocess.run([str(binaries / 'bash'), '-c', command], cwd=root,
+                env={**os.environ, 'PATH': str(binaries)}, capture_output=True, text=True)
+            self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+            self.assertIn('executable discovery', completed.stdout)
+            self.assertEqual((root / 'extracted/sdk/bin/dart').stat().st_mode & 0o777, 0o755)
 
 
 if __name__ == '__main__':

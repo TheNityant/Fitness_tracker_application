@@ -23,8 +23,19 @@ if ! command -v find >/dev/null 2>&1; then
   export PATH="$PWD/.build-tools:$PATH"
   echo 'Using Python for Flutter SDK permission normalization (native find absent).'
 fi
+if ! command -v which >/dev/null 2>&1; then
+  if ! command -v python3 >/dev/null 2>&1; then
+    echo 'Flutter executable discovery requires which or Python 3.' >&2
+    return 1
+  fi
+  mkdir -p "$PWD/.build-tools"
+  cp tool/which.py "$PWD/.build-tools/which"
+  chmod +x "$PWD/.build-tools/which"
+  export PATH="$PWD/.build-tools:$PATH"
+  echo 'Using Python for Flutter executable discovery (native which absent).'
+fi
 missing=()
-for required in git curl mkdir cp chmod rm mv uname dirname basename readlink sed grep head tail tr cat touch sleep; do
+for required in which unzip find git curl mkdir cp chmod rm mv uname dirname basename readlink sed grep head tail tr cat touch sleep; do
   command -v "$required" >/dev/null 2>&1 || missing+=("$required")
 done
 if (( ${#missing[@]} )); then

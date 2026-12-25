@@ -59,3 +59,5 @@ CI verifies Java tests, PostgreSQL migrations, both SAM templates, the container
 Build-host ZIP support: amplify-install.sh uses native unzip when present, otherwise a Python 3 extraction helper that preserves executable SDK files. Detached HEAD is normal for the pinned Flutter release. Retry a failed initial build with the latest main commit after this fix.
 
 Minimal ARM64 build hosts may also lack findutils. The bootstrap helper supplies only the two permission-normalization find operations used by pinned Flutter, with fixture tests. It checks remaining required shell commands before downloading the SDK. CI covers x86_64; actual Amplify ARM64 build acceptance remains required.
+
+The build-host preflight also supplies which / which -a through Python when absent. A restricted-PATH fixture test removes native unzip, find and which simultaneously and runs the real preflight plus extraction, permission repair and executable lookup. This does not certify all ARM64 native libraries or a full Amplify deployment.

@@ -40,3 +40,6 @@ A fresh-context review identified day/navigation semantics, controls buried in S
 
 
 The user subsequently replaced Gemini text fallback with Nebius Token Factory `nvidia/Nemotron-3_5-Lightning`. The backend now uses Nebius alone when no primary is configured, or once on transient primary failure. Gemini remains voice-only. Fixtures cover exact model/auth/history, bounded fallback and failure behavior; no live Nebius request is claimed.
+
+
+The user chose to investigate Lambda + Supabase instead of an Amplify-native backend rewrite. The implementation keeps business routes and adds deployment/profile/migration infrastructure. A private fitness schema avoids exposing guest tables through Supabase's Data API. Session pooling is deliberate for this low-concurrency JDBC preview. No real Supabase/AWS resources or successful public URL are claimed from static/template/container checks.

@@ -206,8 +206,15 @@ Official references checked 25 December 2026:
 
 ## Automatic deployment and frontend review
 
-The workflow can deploy from `main` after both test jobs pass: API image → existing AWS ECS Express service → health/CORS check → static Vercel release. Both deployment jobs are disabled until their account setup and enable variables are configured. See [automatic release setup](docs/LAUNCH.md#8-automatic-releases-from-main). Passing CI is not a claim that a public URL exists.
+The workflow can deploy from `main` after both test jobs pass: API image → Supabase migration → existing AWS Lambda function → readiness/CORS check → static Vercel release. Both deployment jobs are disabled until their account setup and enable variables are configured. See [automatic release setup](docs/LAUNCH.md#8-automatic-releases-from-main). Passing CI is not a claim that a public URL exists.
 
 The current screen-by-screen frontend assessment, priorities and public-device acceptance checklist are in [UI_REVIEW.md](docs/UI_REVIEW.md). No major UI rewrite is introduced during deployment setup.
 
 Nebius references: https://docs.tokenfactory.nebius.com/quickstart and https://github.com/nebius/token-factory-cookbook/tree/main/models/nemotron. The exact requested ID is `nvidia/Nemotron-3_5-Lightning`; casing and the underscore are intentional. No live Nebius inference was performed during this change.
+
+
+## Current cloud route: Lambda + Supabase
+
+Use [LAMBDA.md](docs/LAMBDA.md) for first-time setup. It preserves the Java backend and Flutter frontend; Lambda uses the separate Dockerfile.lambda/profile, while Supabase supplies a private PostgreSQL schema. It needs packaging, connection settings, migrations and account configuration—not a complete business-logic rewrite, and not zero changes. No cloud resources have been created.
+
+The new `/api/ready` endpoint checks database/schema access; `/api/health` remains process liveness. Lambda disables per-cold-start migrations. Apply migrations with the verified JAR's `--migrate-only` mode before switching code, then apply `infra/supabase-private.sql`. Do not use the Habit Tracker database. For this bounded preview use Supabase's Session pooler (5432); do not silently substitute transaction pooling.

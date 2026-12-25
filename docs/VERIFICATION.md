@@ -63,3 +63,7 @@ Use the current commit's Actions run for pass/failure status. A physical browser
 ## Nebius text fallback change
 
 Gemini text selection is removed. Nebius Token Factory uses the exact `nvidia/Nemotron-3_5-Lightning` model with server-side credentials, saved context and nonstreaming replies. Fixtures cover sole-provider operation, transient-primary fallback, successful primary, authentication/request rejection and a failed fallback. Gemini Live voice remains separately configured. Current Actions is authoritative for test/release status; live Nebius entitlement/inference remains unverified.
+
+## Lambda/Supabase deployment preparation
+
+Adds a Lambda Web Adapter image, explicit PostgreSQL profile, private schema configuration, migration-only CLI, database readiness and SAM definition. The workflow validates the template, migrates a fresh isolated PostgreSQL database and runs a synthetic HTTP smoke against the packaged container. The smoke deletes its own guest; it does not call AI providers. Current Actions is authoritative. This is not a live Lambda/Supabase certificate: real IAM, SSL/pooler connectivity, event adaptation, cold starts, public CORS and model calls remain account-backed acceptance.

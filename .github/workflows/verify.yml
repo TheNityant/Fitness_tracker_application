@@ -10,6 +10,11 @@ on:
         required: false
         default: ''
         type: string
+      publish_lambda_image:
+        description: 'Bootstrap only: publish a tested Lambda image to an existing ECR repository (no function deployment)'
+        required: false
+        default: false
+        type: boolean
 permissions:
   contents: read
 concurrency:
@@ -49,7 +54,7 @@ jobs:
           path: app/build/design
   backend:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:17
@@ -66,6 +71,7 @@ jobs:
       DB_URL: jdbc:postgresql://localhost:5432/reptogether_test
       DB_USER: fitness
       DB_PASSWORD: ci_only_password
+      AWS_EC2_METADATA_DISABLED: 'true'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -75,9 +81,45 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
       - run: mvn -B -f backend/pom.xml verify
+      - uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+      - run: sam validate --lint --region ap-south-1 --template-file infra/lambda.yaml
+      - name: Create an isolated database for Lambda-profile acceptance
+        env:
+          PGPASSWORD: ci_only_password
+        run: psql --host localhost --username fitness --dbname reptogether_test --command 'CREATE DATABASE reptogether_lambda_test'
+      - name: Migrate the private schema without starting a web server
+        env:
+          DB_URL: jdbc:postgresql://localhost:5432/reptogether_lambda_test
+          DB_SCHEMA: fitness
+          DB_SSL_MODE: disable
+          SPRING_PROFILES_ACTIVE: lambda
+        run: java -jar backend/target/reptogether-1.0.0.jar --migrate-only
+      - name: Validate private-schema SQL and build the Lambda image
+        env:
+          PGPASSWORD: ci_only_password
+        run: |
+          psql --host localhost --username fitness --dbname reptogether_lambda_test --set ON_ERROR_STOP=1 --file infra/supabase-private.sql
+          docker build --file backend/Dockerfile.lambda --tag reptogether-lambda-check backend
+      - name: Check the packaged Lambda-profile API against PostgreSQL
+        run: |
+          docker run --detach --rm --network host --name reptogether-lambda-check -e DB_URL=jdbc:postgresql://localhost:5432/reptogether_lambda_test -e DB_USER=fitness -e DB_PASSWORD=ci_only_password -e DB_SSL_MODE=disable reptogether-lambda-check
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://localhost:8080/api/ready > /dev/null; then break; fi
+            sleep 1
+          done
+          node tool/http-smoke.cjs http://localhost:8080/api
+      - name: Remove the acceptance container
+        if: always()
+        run: docker rm --force reptogether-lambda-check || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reptogether-api-jar
+          path: backend/target/reptogether-1.0.0.jar
   deploy_api:
     needs: [flutter, backend]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_AWS_ENABLED == 'true'
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && vars.DEPLOY_AWS_ENABLED == 'true') || (github.event_name == 'workflow_dispatch' && inputs.publish_lambda_image))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -86,7 +128,7 @@ jobs:
     env:
       AWS_REGION: ${{ vars.AWS_REGION }}
       ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
-      ECS_SERVICE_ARN: ${{ vars.ECS_SERVICE_ARN }}
+      LAMBDA_FUNCTION_NAME: ${{ vars.LAMBDA_FUNCTION_NAME }}
       API_BASE_URL: ${{ vars.API_BASE_URL }}
       FRONTEND_ORIGIN: ${{ vars.FRONTEND_ORIGIN }}
       AWS_PAGER: ''
@@ -99,7 +141,7 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
-      - name: Install the pinned AWS CLI with Express deployment monitoring
+      - name: Install the pinned AWS CLI
         run: |
           curl --fail --silent --show-error --location https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.44.4.zip --output "$RUNNER_TEMP/awscliv2.zip"
           unzip -q "$RUNNER_TEMP/awscliv2.zip" -d "$RUNNER_TEMP/awscli"
@@ -112,18 +154,46 @@ jobs:
           ECR_REGISTRY: ${{ steps.ecr.outputs.registry }}
         run: |
           test -n "$ECR_REPOSITORY"
-          docker build --tag "$ECR_REGISTRY/$ECR_REPOSITORY:$GITHUB_SHA" backend
+          docker build --file backend/Dockerfile.lambda --tag "$ECR_REGISTRY/$ECR_REPOSITORY:$GITHUB_SHA" backend
           docker push "$ECR_REGISTRY/$ECR_REPOSITORY:$GITHUB_SHA"
           IMAGE_DIGEST=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$GITHUB_SHA" --query 'imageDetails[0].imageDigest' --output text)
           echo "RELEASE_IMAGE=$ECR_REGISTRY/$ECR_REPOSITORY@$IMAGE_DIGEST" >> "$GITHUB_ENV"
-      - name: Update only the image and wait for deployment
+      - name: Record the immutable image for bootstrap or rollback
+        run: echo "Lambda image digest URI - $RELEASE_IMAGE" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-java@v4
+        if: github.event_name == 'push'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/download-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: reptogether-api-jar
+          path: release-api
+      - name: Apply migrations once through the session connection
+        if: github.event_name == 'push'
+        env:
+          DB_URL: ${{ secrets.MIGRATION_DB_URL }}
+          DB_USER: ${{ secrets.MIGRATION_DB_USER }}
+          DB_PASSWORD: ${{ secrets.MIGRATION_DB_PASSWORD }}
+          SPRING_PROFILES_ACTIVE: lambda
+          PGSSLROOTCERT: system
+          PGSSLMODE: verify-full
         run: |
-          aws ecs describe-express-gateway-service --service-arn "$ECS_SERVICE_ARN" > "$RUNNER_TEMP/express-before.json"
-          node tool/deployment.cjs express-update "$RUNNER_TEMP/express-before.json" "$RELEASE_IMAGE" "$ECS_SERVICE_ARN" "$RUNNER_TEMP/express-update.json"
-          aws ecs update-express-gateway-service --cli-input-json "file://$RUNNER_TEMP/express-update.json" --monitor-resources DEPLOYMENT --monitor-mode TEXT-ONLY > "$RUNNER_TEMP/express-monitor.log"
-          aws ecs describe-express-gateway-service --service-arn "$ECS_SERVICE_ARN" > "$RUNNER_TEMP/express-after.json"
-          node tool/deployment.cjs express-verify "$RUNNER_TEMP/express-after.json" "$RELEASE_IMAGE"
+          test -n "$DB_URL" && test -n "$DB_USER" && test -n "$DB_PASSWORD"
+          java -jar release-api/reptogether-1.0.0.jar --migrate-only
+          PGPASSWORD="$DB_PASSWORD" psql "${DB_URL#jdbc:}" --username "$DB_USER" --set ON_ERROR_STOP=1 --file infra/supabase-private.sql
+      - name: Update Lambda code and wait for successful activation
+        if: github.event_name == 'push'
+        run: |
+          test -n "$LAMBDA_FUNCTION_NAME"
+          aws lambda update-function-code --function-name "$LAMBDA_FUNCTION_NAME" --image-uri "$RELEASE_IMAGE" --publish > "$RUNNER_TEMP/lambda-update.json"
+          aws lambda wait function-updated-v2 --function-name "$LAMBDA_FUNCTION_NAME"
+          aws lambda wait function-active-v2 --function-name "$LAMBDA_FUNCTION_NAME"
+          aws lambda get-function --function-name "$LAMBDA_FUNCTION_NAME" > "$RUNNER_TEMP/lambda-release.json"
+          node tool/deployment.cjs lambda-verify "$RUNNER_TEMP/lambda-release.json" "$RELEASE_IMAGE"
           node tool/deployment.cjs api
+
   deploy_web:
     needs: [flutter, backend, deploy_api]
     if: >-

@@ -9,7 +9,19 @@ import java.time.Clock;
 
 @SpringBootApplication
 public class FitnessApplication {
-  public static void main(String[] args) { SpringApplication.run(FitnessApplication.class, args); }
+  public static void main(String[] args) {
+    boolean migrate=java.util.Arrays.asList(args).contains("--migrate-only");
+    if(migrate) {
+      String url=System.getenv("DB_URL");
+      if(url==null || !url.startsWith("jdbc:postgresql://")) throw new IllegalArgumentException("Migration-only mode requires an explicit PostgreSQL DB_URL.");
+      var options=new java.util.ArrayList<String>();
+      for(String arg:args)if(!arg.equals("--migrate-only"))options.add(arg);
+      options.add("--spring.main.web-application-type=none");options.add("--spring.flyway.enabled=true");
+      try(var context=SpringApplication.run(FitnessApplication.class,options.toArray(String[]::new))) {
+        context.getBean(FitnessStore.class).ready();
+      }
+    } else SpringApplication.run(FitnessApplication.class,args);
+  }
   @Bean Clock clock() { return Clock.systemUTC(); }
   @Bean WebMvcConfigurer cors(@Value("${app.allowed-origins}") String origins) {
     return new WebMvcConfigurer() {

@@ -21,6 +21,7 @@ public class FitnessController {
   private final FitnessStore store;
   public FitnessController(FitnessStore store){this.store=store;}
   @GetMapping("/health") Map<String,String> health(){return Map.of("status","ok","app","RepTogether");}
+  @GetMapping("/ready") Map<String,String> ready(){store.ready();return Map.of("status","ok","app","RepTogether");}
   @PostMapping("/guests") Map<String,Object> guest(@Valid @RequestBody Profile p){return store.guest(p);}
   @GetMapping("/me") Map<String,Object> me(@RequestHeader(value="Authorization",required=false) String a){return store.user(a);}
   @PutMapping("/me") Map<String,Object> profile(@RequestHeader(value="Authorization",required=false) String a,@Valid @RequestBody Profile p){return store.profile(a,p);}

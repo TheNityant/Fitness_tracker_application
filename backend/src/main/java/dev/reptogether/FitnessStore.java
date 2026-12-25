@@ -17,6 +17,10 @@ public class FitnessStore {
   private final Clock clock;
   private boolean validKind(String value) { return value != null && !value.isBlank() && value.length() <= 20 && value.chars().noneMatch(Character::isISOControl); }
   public FitnessStore(JdbcTemplate db, Clock clock) { this.db = db; this.clock = clock; }
+  public void ready() {
+    try {db.queryForList("SELECT id FROM profiles LIMIT 0");}
+    catch(org.springframework.dao.DataAccessException e){throw new ResponseStatusException(SERVICE_UNAVAILABLE,"Database is not ready.");}
+  }
   private String uuid() { return UUID.randomUUID().toString(); }
   private static ResponseStatusException bad(String text) { return new ResponseStatusException(BAD_REQUEST, text); }
   private String hash(String token) {

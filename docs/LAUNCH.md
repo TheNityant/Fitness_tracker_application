@@ -1,5 +1,7 @@
 # Launch runbook
 
+**Current preferred submission route:** Vercel + Lambda + Supabase, described in [LAMBDA.md](LAMBDA.md). The earlier ECS/Amplify discussion below is architectural background, not the current deployment workflow.
+
 ## 1. Local acceptance before cloud work
 
 From the existing Fitness_tracker_application checkout on Windows:
@@ -125,52 +127,4 @@ Create the source ZIP from the same release commit as the public app. Add README
 
 ## 8. Automatic releases from main
 
-The verification workflow now contains optional deployment jobs. They are **off unless enabled explicitly**. No hosting account, database or public service is created by merely pushing this code.
-
-After a main push:
-
-1. Flutter analysis/tests and API/PostgreSQL tests run.
-2. If AWS deployment is enabled, the tested API container is built, tagged by commit, pushed to an existing ECR repository and deployed to an **existing ECS Express Mode service** by immutable digest.
-3. The update preserves the current container environment, secret references, logging and command. It requires port 8080 and a PostgreSQL DB_URL configuration, waits for deployment monitoring, and checks that the expected digest is the sole active configuration.
-4. The public `/api/health` endpoint and exact frontend-origin CORS preflight are checked. Health is liveness; the full persistence/user flow still needs acceptance.
-5. If Vercel deployment is enabled, the workflow downloads the exact web artifact built by that run and publishes it to the existing stable Vercel project. It will not publish after a failed API rollout. When AWS auto-deploy is deliberately disabled, Vercel can still publish against an already running API after the same health/CORS checks.
-
-Main runs are serialized. PRs and manual verification runs do not deploy. Set both enable flags only after a first manual acceptance and the budget/identity/network configuration have been confirmed. Avoid also enabling a separate Vercel Git source-build pipeline: choose this artifact-based route so there is one release owner.
-
-### One-time account and infrastructure setup
-
-- Choose an AWS Region and monthly budget first. ECS/Fargate, load balancers, RDS, networking and logs can incur ongoing charges. This is not an Amplify free-tier bundle.
-- Create a dedicated RDS PostgreSQL database with private access, backups and TLS, plus the task security group and suitable outbound HTTPS for AI providers.
-- Create a private ECR repository. Its console **View push commands** provides the account/Region-specific Docker login, tag and push commands. Build from `backend` using the checked-in Dockerfile and publish the first tested image.
-- Create the ECS Express Mode service from that image with port 8080, `/api/health`, correct architecture (the workflow builds Linux x86_64), PostgreSQL/server environment and secret references. Wait for healthy tasks and test its public HTTPS URL. Do not use H2 on a replaceable container.
-- Create a dedicated Vercel project for the static-folder deployment, not a source Flutter build. Link it locally from the packaged folder using `vercel link`; `.vercel/project.json` supplies orgId/projectId. Store the token/IDs in GitHub secrets below. Set its Root Directory to the uploaded static folder's root and use the packaged configuration.
-- Choose a stable frontend hostname and set that exact origin in backend ALLOWED_ORIGINS. Production browser storage is origin-specific.
-- Create an AWS IAM role for GitHub OIDC, restricted to this repository's `refs/heads/main` and audience `sts.amazonaws.com`. No long-lived AWS access key is needed in GitHub. Scope permissions to this ECR repository and ECS service, with the required describe/monitor and task-role pass permissions. Do not grant AdministratorAccess merely to make CI pass; use AWS/IAM policy review for the actual resource ARNs.
-
-### GitHub repository configuration
-
-Set these under Settings → Secrets and variables → Actions. Enable flags are repository variables, not secrets.
-
-| Kind | Name | Value |
-| --- | --- | --- |
-| Variable | API_BASE_URL | Public HTTPS API ending exactly in /api |
-| Variable | FRONTEND_ORIGIN | Stable frontend HTTPS origin, no trailing slash |
-| Variable | DEPLOY_VERCEL_ENABLED | true only after Vercel project/secrets are ready |
-| Secret | VERCEL_TOKEN | Vercel deployment token with intended project/team access |
-| Secret | VERCEL_ORG_ID | orgId from the linked project |
-| Secret | VERCEL_PROJECT_ID | projectId from the linked project |
-| Variable | DEPLOY_AWS_ENABLED | true only after AWS service/OIDC are ready |
-| Variable | AWS_REGION | Chosen standard AWS Region, such as ap-south-1 |
-| Variable | AWS_DEPLOY_ROLE_ARN | GitHub OIDC deployment role ARN |
-| Variable | ECR_REPOSITORY | Existing ECR repository name |
-| Variable | ECS_SERVICE_ARN | Existing Express Mode service ARN |
-
-Database/provider secrets stay in AWS runtime secret configuration. They do not belong in Flutter, API_BASE_URL or the public repository variables. AWS and Vercel credentials should be entered in their consoles/GitHub settings, not pasted in chat. The workflow uses a pinned AWS CLI; Vercel CLI currently tracks the official latest release and can be pinned after the first account-backed deployment is accepted.
-
-### Release validation and recovery
-
-Set the flags, then push a reviewed main commit. Observe both deployment jobs through successful completion. Downloaded artifacts and passing unit tests alone do not prove a public deployment. Verify the stable site without a Vercel login, guest creation/reload, two-guest sharing, profile photos and real companion calls. Keep the previous frontend deployment and API digest for recovery. Reverting an image does not reverse a Flyway migration; schema changes must remain backward-compatible or use a deliberate restore/forward-fix plan.
-
-The deployment guard tests run entirely against fixtures, including refusal of an ephemeral database, wrong service, mutable image, rollback image and incorrect CORS. They make no AWS/provider request. The live deployment branches cannot be certified before account setup; they remain disabled by default.
-
-Amplify clarification: its managed PostgreSQL/auth/data API is useful for an app designed around that platform. Our Java guest ownership, crew rules and AI routes still need compute. Moving those into Amplify-generated data APIs/functions is a separate migration. Direct Amplify PostgreSQL access also requires IAM token/pool lifecycle work; do not replace DB_PASSWORD with a one-off token and assume it will keep working.
+The workflow now targets Lambda + Supabase, replacing the earlier optional ECS update path. See [LAMBDA.md](LAMBDA.md#6-automatic-main-releases) for the current variables, secrets, first-image bootstrap and release order. Both deployment enable flags remain off unless explicitly set. There is no public deployment merely because CI passes.

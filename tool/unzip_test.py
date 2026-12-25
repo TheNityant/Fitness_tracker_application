@@ -32,5 +32,28 @@ class BootstrapZipTests(unittest.TestCase):
                 fallback.extract([str(archive), '-d', str(Path(directory) / 'out')])
 
 
+    def test_flutter_find_permission_normalization(self):
+        spec = importlib.util.spec_from_file_location('find_fallback', Path(__file__).with_name('find.py'))
+        helper = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(helper)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            nested = root / 'bin'
+            nested.mkdir(mode=0o700)
+            binary = nested / 'dart'
+            binary.write_text('fixture')
+            binary.chmod(0o700)
+            data = nested / 'data'
+            data.write_text('fixture')
+            data.chmod(0o600)
+            helper.normalize([str(root), '-type', 'd', '-exec', 'chmod', '755', '{}', ';'])
+            helper.normalize([str(root), '-type', 'f', '-perm', '/u+x', '-exec', 'chmod', 'a+x,a+r', '{}', ';'])
+            self.assertEqual(nested.stat().st_mode & 0o777, 0o755)
+            self.assertEqual(binary.stat().st_mode & 0o777, 0o755)
+            self.assertEqual(data.stat().st_mode & 0o777, 0o600)
+            with self.assertRaises(ValueError):
+                helper.normalize([str(root), '-delete'])
+
+
 if __name__ == '__main__':
     unittest.main()

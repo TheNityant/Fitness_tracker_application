@@ -11,3 +11,23 @@ if ! command -v unzip >/dev/null 2>&1; then
   export PATH="$PWD/.build-tools:$PATH"
   echo 'Using the Python ZIP extractor for Flutter SDK bootstrap.'
 fi
+
+if ! command -v find >/dev/null 2>&1; then
+  if ! command -v python3 >/dev/null 2>&1; then
+    echo 'Flutter bootstrap requires findutils or Python 3.' >&2
+    return 1
+  fi
+  mkdir -p "$PWD/.build-tools"
+  cp tool/find.py "$PWD/.build-tools/find"
+  chmod +x "$PWD/.build-tools/find"
+  export PATH="$PWD/.build-tools:$PATH"
+  echo 'Using Python for Flutter SDK permission normalization (native find absent).'
+fi
+missing=()
+for required in git curl mkdir cp chmod rm mv uname dirname basename readlink sed grep head tail tr cat touch sleep; do
+  command -v "$required" >/dev/null 2>&1 || missing+=("$required")
+done
+if (( ${#missing[@]} )); then
+  printf 'Missing build-host commands: %s\n' "${missing[*]}" >&2
+  return 1
+fi

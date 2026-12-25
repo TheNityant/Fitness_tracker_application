@@ -57,3 +57,5 @@ Amplify's independent Git build can finish before the backend release. Keep API/
 CI verifies Java tests, PostgreSQL migrations, both SAM templates, the container's CLI executable and the packaged HTTP API. It does not have an AWS account, so Amplify token issuance, Region availability, IAM policies, managed database TLS, Lambda invocation/cold start and paid Nebius replies require live acceptance. The Flutter install/build scripts run in CI using the pinned SDK; installing that SDK on the actual Amplify build host is a deployment check.
 
 Build-host ZIP support: amplify-install.sh uses native unzip when present, otherwise a Python 3 extraction helper that preserves executable SDK files. Detached HEAD is normal for the pinned Flutter release. Retry a failed initial build with the latest main commit after this fix.
+
+Minimal ARM64 build hosts may also lack findutils. The bootstrap helper supplies only the two permission-normalization find operations used by pinned Flutter, with fixture tests. It checks remaining required shell commands before downloading the SDK. CI covers x86_64; actual Amplify ARM64 build acceptance remains required.

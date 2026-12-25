@@ -39,3 +39,9 @@ The interface is coherent and usable enough to move into public acceptance. Its 
 5. Record a concise demo of the actual working flows. Do not substitute an animated mockup for the public application.
 
 Do not add food-safety judgements, exercise-form diagnosis, a second speech stack or a full visual rewrite before these checks. Those expand the product and the failure surface without proving the assignment's beginner movement/community loop.
+
+## Executed journey polish
+
+Completed-day state now leads with actual minutes/sessions and one day credit; starting another session is secondary. Familiar guidance collapses after success, with separate manual logging retained. Progress starts with a week-to-date insight and next milestone, followed by the three latest activities; full history is explicitly expandable. Totals, recap and earned collection follow. Crew choices/membership precede optional companions. A fixed weekly participation goal uses real current member credits and requires at least two members for shared completion; no invented friend activity, extra logging or leaderboard. Its membership-relative rule is explained in the UI. Week comparisons cover equal elapsed weekdays and count distinct dates.
+
+This is a fixed shared goal, not a configurable challenge system or proof of retention. Source/widget acceptance does not replace live cross-device, voice, accessibility and provider checks. All-AWS deployment instructions are in AMPLIFY.md; earlier hosting references describe prior plans.

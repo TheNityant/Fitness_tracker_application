@@ -191,3 +191,53 @@ class DayMarker extends StatelessWidget {
     );
   }
 }
+
+/// Shared participation uses actual member credits, never simulated activity.
+class CrewMission extends StatelessWidget {
+  final List<Map<String, dynamic>> members;
+  const CrewMission({super.key, required this.members});
+  @override
+  Widget build(BuildContext context) {
+    final showing = members
+        .where((m) => ((m['credit'] as num?) ?? 0) > 0)
+        .length;
+    final complete = members.length > 1 && showing == members.length;
+    return Panel(
+      glow: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          eyebrow('THIS WEEK · ONE SMALL MOVE EACH'),
+          const SizedBox(height: 12),
+          title(
+            complete
+                ? 'You all showed up.'
+                : 'Different moves. One shared win.',
+            size: 24,
+          ),
+          const SizedBox(height: 10),
+          body(
+            members.length < 2
+                ? 'Invite a friend to take this on together. Your own progress already counts.'
+                : '$showing of ${members.length} members have moved this week. Any logged activity counts; nobody needs to match anyone else’s minutes.',
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final member in members)
+                pill(
+                  '${((member['credit'] as num?) ?? 0) > 0 ? '✓ ' : ''}${member['name']}',
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          body(
+            'Based on current crew members and the crew’s week. Rest and return at your pace.',
+          ),
+        ],
+      ),
+    );
+  }
+}

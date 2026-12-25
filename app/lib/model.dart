@@ -107,6 +107,54 @@ class ProgressStats {
       .toList();
   int get weeklyMinutes =>
       weeklyActivities.fold(0, (sum, a) => sum + a.minutes);
+  int get previousWeekDays {
+    final start = monday(now);
+    final previous = DateTime(start.year, start.month, start.day - 7);
+    // Compare equal portions of the week, rather than Friday against all seven days.
+    final end = DateTime(
+      previous.year,
+      previous.month,
+      previous.day + now.weekday - 1,
+    );
+    return dates
+        .where(
+          (d) =>
+              d.compareTo(dayKey(previous)) >= 0 &&
+              d.compareTo(dayKey(end)) <= 0,
+        )
+        .length;
+  }
+
+  String get weeklyInsight {
+    if (activities.isEmpty) return 'Your first movement day starts here.';
+    if (weeklyDays == 0) return 'A new week, with your earlier progress kept.';
+    final delta = weeklyDays - previousWeekDays;
+    if (previousWeekDays == 0) {
+      return '$weeklyDays movement day${weeklyDays == 1 ? '' : 's'} this week. A start worth keeping.';
+    }
+    if (delta > 0) {
+      return '$delta more movement day${delta == 1 ? '' : 's'} than this point last week.';
+    }
+    if (delta == 0) {
+      return 'You are matching your rhythm from this point last week.';
+    }
+    return '$weeklyDays movement day${weeklyDays == 1 ? '' : 's'} this week. There is room to go at your pace.';
+  }
+
+  String get nextMilestone {
+    if (activities.isEmpty) return 'Log one activity to mark your first move.';
+    if (dates.length < 3) {
+      return '${3 - dates.length} more movement day${3 - dates.length == 1 ? '' : 's'} to Finding your rhythm.';
+    }
+    if (minutes < 60) {
+      return '${60 - minutes} more minutes to An hour for yourself.';
+    }
+    if (dates.length < 7) {
+      return '${7 - dates.length} more movement day${7 - dates.length == 1 ? '' : 's'} to Seven small beginnings.';
+    }
+    return 'Every milestone earned. Keep a rhythm that works for you.';
+  }
+
   String recap(Profile profile) =>
       'My little moves · week of ${dayKey(monday(now))}\n'
       '$weeklyDays movement day${weeklyDays == 1 ? '' : 's'} · $weeklyMinutes minutes for me\n'

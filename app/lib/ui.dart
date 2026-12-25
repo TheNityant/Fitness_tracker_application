@@ -307,6 +307,7 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
+  bool showAllHistory = false;
   DateTime? reviewedDay;
 
   int tab = 0;
@@ -503,16 +504,16 @@ class _HomeState extends State<Home> {
       eyebrow('EVERY REP MOVES YOU FORWARD'),
       SizedBox(height: 10),
       title(
-        'Hey ${s.profile!.name.split(' ').first},\nlet’s make a little move.',
+        isToday && logs.isNotEmpty
+            ? 'Today counted, ${s.profile!.name.split(' ').first}.'
+            : 'Hey ${s.profile!.name.split(' ').first},\nlet’s make a little move.',
         size: 31,
       ),
       SizedBox(height: 18),
-      if (isToday)
+      if (isToday && logs.isEmpty)
         Primary(
           comeback
               ? 'Take 5 minutes for you'
-              : logs.isNotEmpty
-              ? 'Start another ${s.profile!.minutes}-min move'
               : 'Start my ${s.profile!.minutes}-min move',
           icon: Icons.play_arrow_rounded,
           onTap: s.busy
@@ -520,9 +521,32 @@ class _HomeState extends State<Home> {
               : () => _session(comeback ? 5 : s.profile!.minutes),
         ),
       if (isToday && logs.isNotEmpty) ...[
-        const SizedBox(height: 8),
-        body(
-          '${logs.length} session${logs.length == 1 ? '' : 's'} logged today. Another session adds minutes, not another movement day.',
+        Panel(
+          glow: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.check_circle_rounded, color: accent(context)),
+                  const SizedBox(width: 10),
+                  Expanded(child: title('Today complete', size: 24)),
+                ],
+              ),
+              const SizedBox(height: 10),
+              body(
+                '${logs.fold<int>(0, (total, a) => total + a.minutes)} minutes · ${logs.length} session${logs.length == 1 ? '' : 's'} · one movement day',
+              ),
+              const SizedBox(height: 10),
+              body('Your weekly progress is updated. You can finish here.'),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: s.busy ? null : () => _session(s.profile!.minutes),
+                icon: const Icon(Icons.add),
+                label: const Text('Add another session'),
+              ),
+            ],
+          ),
         ),
       ],
       if (!isToday)
@@ -582,7 +606,7 @@ class _HomeState extends State<Home> {
           ),
         ),
       ],
-      if (isToday) ...[
+      if (isToday && logs.isEmpty) ...[
         section(
           comeback ? 'Your comeback starts small' : 'Made for your today',
           comeback ? 'NO RESET NEEDED' : '${s.profile!.minutes} MIN',
@@ -617,6 +641,11 @@ class _HomeState extends State<Home> {
           ),
         ),
       ],
+      if (isToday && logs.isNotEmpty)
+        TextButton(
+          onPressed: s.busy ? null : _manual,
+          child: const Text('Log a separate activity'),
+        ),
       section('Better with your people', 'YOUR CREW'),
       InkWell(
         onTap: () => setState(() => tab = 1),
@@ -660,7 +689,6 @@ class _HomeState extends State<Home> {
     final c = s.crew;
     if (sample) {
       return [
-        CompanionEntry(store: s),
         eyebrow('SAME JOURNEY. DIFFERENT PACES.'),
         SizedBox(height: 12),
         title('Your crew', size: 28),
@@ -684,11 +712,12 @@ class _HomeState extends State<Home> {
             ],
           ),
         ),
+        const SizedBox(height: 20),
+        CompanionEntry(store: s),
       ];
     }
     if (!sample && c.isEmpty) {
       return [
-        CompanionEntry(store: s),
         eyebrow('SAME JOURNEY. DIFFERENT PACES.'),
         SizedBox(height: 10),
         title('Your people.\nYour little push.', size: 36),
@@ -720,6 +749,8 @@ class _HomeState extends State<Home> {
             ],
           ),
         ),
+        const SizedBox(height: 20),
+        CompanionEntry(store: s),
       ];
     }
     final members = (c['members'] as List)
@@ -728,7 +759,6 @@ class _HomeState extends State<Home> {
     final count = (c['credit'] as num).toInt(),
         target = (c['target'] as num).toInt();
     return [
-      CompanionEntry(store: s),
       eyebrow('SAME JOURNEY. DIFFERENT PACES.'),
       SizedBox(height: 10),
       title(sample ? 'The little\nmove club.' : c['name'].toString(), size: 37),
@@ -830,6 +860,8 @@ class _HomeState extends State<Home> {
           ],
         ),
       ),
+      const SizedBox(height: 20),
+      CrewMission(members: members),
       section('Everyone’s showing up', '${members.length} PEOPLE'),
       ...members.map(
         (m) => Padding(
@@ -848,7 +880,7 @@ class _HomeState extends State<Home> {
                     style: TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
-                pill('${m['credit']} / ${m['goal']}'),
+                pill('${m['credit']} / ${m['goal']} days'),
               ],
             ),
           ),
@@ -917,6 +949,8 @@ class _HomeState extends State<Home> {
             label: const Text('Delete crew for everyone'),
           ),
       ],
+      const SizedBox(height: 20),
+      CompanionEntry(store: s),
     ];
   }
 
@@ -929,6 +963,131 @@ class _HomeState extends State<Home> {
       body(
         'Every small effort stays with you. A missed day doesn’t erase the journey.',
       ),
+      const SizedBox(height: 20),
+      Panel(
+        glow: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            eyebrow('YOUR WEEK'),
+            const SizedBox(height: 12),
+            title(
+              '${stats.weeklyDays} days · ${stats.weeklyMinutes} minutes',
+              size: 25,
+            ),
+            const SizedBox(height: 10),
+            body(stats.weeklyInsight),
+            const SizedBox(height: 16),
+            const Divider(),
+            const SizedBox(height: 8),
+            eyebrow('NEXT MILESTONE'),
+            const SizedBox(height: 8),
+            body(stats.nextMilestone),
+          ],
+        ),
+      ),
+      section('The little wins', '${s.activities.length} MOVES'),
+      if (sorted.isEmpty)
+        Panel(
+          child: Column(
+            children: [
+              Icon(Icons.spa_outlined, color: accent(context), size: 38),
+              SizedBox(height: 14),
+              title('Your first win is ahead.', size: 22),
+              SizedBox(height: 10),
+              body('A five-minute walk is a perfectly good beginning.'),
+            ],
+          ),
+        ),
+      ...sorted
+          .take(showAllHistory ? sorted.length : 3)
+          .map(
+            (a) => Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Panel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(kindIcon(a.kind), color: accent(context)),
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${a.kind} · ${a.minutes} min',
+                                style: TextStyle(fontWeight: FontWeight.w800),
+                              ),
+                              body(
+                                '${a.date} · ${a.source == 'timer' ? 'in-app timer' : 'self-reported'}',
+                              ),
+                            ],
+                          ),
+                        ),
+                        PopupMenuButton<String>(
+                          tooltip: 'Activity options',
+                          onSelected: (v) {
+                            if (v == 'edit') {
+                              _reflection(a);
+                            } else {
+                              _delete(a);
+                            }
+                          },
+                          itemBuilder: (_) => [
+                            PopupMenuItem(
+                              value: 'edit',
+                              child: Text('Edit reflection'),
+                            ),
+                            PopupMenuItem(
+                              value: 'delete',
+                              child: Text('Delete activity'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    if (a.reflection.isNotEmpty) ...[
+                      SizedBox(height: 14),
+                      Text(
+                        a.reflection,
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: muted, height: 1.5),
+                      ),
+                      TextButton(
+                        onPressed: () => _reflection(a),
+                        child: Text('Read / edit reflection'),
+                      ),
+                    ] else
+                      TextButton(
+                        onPressed: () => _reflection(a),
+                        child: Text(
+                          '+ Add a reflection',
+                          style: TextStyle(
+                            color: accent(context),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      const SizedBox(height: 24),
+      WeekRecap(stats: stats, profile: s.profile!),
+      if (sorted.length > 3)
+        TextButton(
+          onPressed: () => setState(() => showAllHistory = !showAllHistory),
+          child: Text(
+            showAllHistory
+                ? 'Show recent activities'
+                : 'View all ${sorted.length} activities',
+          ),
+        ),
+      section('Your totals', 'ALL TIME'),
       SizedBox(height: 22),
       Panel(
         child: LayoutBuilder(
@@ -966,97 +1125,13 @@ class _HomeState extends State<Home> {
           ),
         ),
       ),
-      SizedBox(height: 24),
-      WeekRecap(stats: stats, profile: s.profile!),
       section(
-        'Milestones, not pressure',
+        'Your milestone collection',
         '${stats.milestones.where((m) => m.earned).length} EARNED',
       ),
-      MilestoneGrid(stats: stats),
-      section('The little wins', '${s.activities.length} MOVES'),
-      if (sorted.isEmpty)
-        Panel(
-          child: Column(
-            children: [
-              Icon(Icons.spa_outlined, color: accent(context), size: 38),
-              SizedBox(height: 14),
-              title('Your first win is ahead.', size: 22),
-              SizedBox(height: 10),
-              body('A five-minute walk is a perfectly good beginning.'),
-            ],
-          ),
-        ),
-      ...sorted.map(
-        (a) => Padding(
-          padding: EdgeInsets.only(bottom: 12),
-          child: Panel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(kindIcon(a.kind), color: accent(context)),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${a.kind} · ${a.minutes} min',
-                            style: TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                          body(
-                            '${a.date} · ${a.source == 'timer' ? 'in-app timer' : 'self-reported'}',
-                          ),
-                        ],
-                      ),
-                    ),
-                    PopupMenuButton<String>(
-                      tooltip: 'Activity options',
-                      onSelected: (v) {
-                        if (v == 'edit') {
-                          _reflection(a);
-                        } else {
-                          _delete(a);
-                        }
-                      },
-                      itemBuilder: (_) => [
-                        PopupMenuItem(
-                          value: 'edit',
-                          child: Text('Edit reflection'),
-                        ),
-                        PopupMenuItem(
-                          value: 'delete',
-                          child: Text('Delete activity'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                if (a.reflection.isNotEmpty) ...[
-                  SizedBox(height: 14),
-                  Text(
-                    a.reflection,
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: muted, height: 1.5),
-                  ),
-                  TextButton(
-                    onPressed: () => _reflection(a),
-                    child: Text('Read / edit reflection'),
-                  ),
-                ] else
-                  TextButton(
-                    onPressed: () => _reflection(a),
-                    child: Text(
-                      '+ Add a reflection',
-                      style: TextStyle(color: accent(context), fontSize: 12),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
+      ExpansionTile(
+        title: const Text('View milestones'),
+        children: [MilestoneGrid(stats: stats)],
       ),
     ];
   }

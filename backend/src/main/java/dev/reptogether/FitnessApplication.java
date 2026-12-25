@@ -17,6 +17,7 @@ public class FitnessApplication {
       var options=new java.util.ArrayList<String>();
       for(String arg:args)if(!arg.equals("--migrate-only"))options.add(arg);
       options.add("--spring.main.web-application-type=none");options.add("--spring.flyway.enabled=true");
+      options.add("--spring.datasource.hikari.maximum-pool-size=2");
       try(var context=SpringApplication.run(FitnessApplication.class,options.toArray(String[]::new))) {
         context.getBean(FitnessStore.class).ready();
       }

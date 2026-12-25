@@ -34,7 +34,7 @@ $env:SPRING_PROFILES_ACTIVE="lambda"
 java -jar reptogether-1.0.0.jar --migrate-only
 ```
 
-Use the actual JAR path if it is in `backend/target`. Migration-only mode runs Flyway without an HTTP server and exits. The Lambda profile creates the private `fitness` schema. Then run [supabase-private.sql](../infra/supabase-private.sql) in this project's SQL editor, and verify `fitness` is **not** an exposed Data API schema. The SQL revokes access from Supabase API roles; Java enforces each guest's ownership. Existing local H2 records are not automatically copied to this new database.
+Use the actual JAR path if it is in `backend/target`. Migration-only mode runs Flyway without an HTTP server and exits. It temporarily permits two JDBC connections for Flyway metadata/locking; the deployed API pool remains one. The Lambda profile creates the private `fitness` schema. Then run [supabase-private.sql](../infra/supabase-private.sql) in this project's SQL editor, and verify `fitness` is **not** an exposed Data API schema. The SQL revokes access from Supabase API roles; Java enforces each guest's ownership. Existing local H2 records are not automatically copied to this new database.
 
 Use a dedicated empty project: the original Java migration V3 predates schema isolation and inspects visible profile/activity constraints. It must not run beside unrelated tables with those names. Applied historical migrations were not rewritten.
 

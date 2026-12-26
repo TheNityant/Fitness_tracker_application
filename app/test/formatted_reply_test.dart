@@ -12,7 +12,7 @@ void main() {
           body: SingleChildScrollView(
             child: FormattedReply(
               text:
-                  'Plan\\n| Food | Protein |\\n| :--- | ---: |\\n| Tofu | 20 g |\\n\\n| incomplete | row',
+                  'Plan\n| Food | Protein |\n| :--- | ---: |\n| Tofu | 20 g |\n\n| incomplete | row',
             ),
           ),
         ),

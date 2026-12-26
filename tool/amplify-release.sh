@@ -38,6 +38,7 @@ else
 fi
 sam deploy --template-file infra/lambda-amplify.yaml --stack-name reptogether-api \
   --capabilities CAPABILITY_IAM --resolve-s3 --no-fail-on-empty-changeset \
+  --image-repository "${RELEASE_IMAGE%@*}" \
   --parameter-overrides "ApiImageUri=$RELEASE_IMAGE" "BackendSecretArn=$BACKEND_SECRET_ARN" \
   "AmplifyBranchArn=$AMPLIFY_BACKEND_BRANCH_ARN" "DatabaseJdbcUrl=$DB_URL" "FrontendOrigin=$FRONTEND_ORIGIN"
 aws cloudformation describe-stacks --stack-name reptogether-api --query 'Stacks[0].Outputs' --output table

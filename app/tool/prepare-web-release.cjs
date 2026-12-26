@@ -15,7 +15,7 @@ function validateApi(value) {
 }
 
 function packageWeb(buildDir, sourceConfig) {
-  for (const file of ['index.html', 'flutter_bootstrap.js', 'main.dart.js', 'voice.js', 'profile.js']) {
+  for (const file of ['index.html', 'flutter_bootstrap.js', 'main.dart.js', 'voice.js', 'assembly-voice.js', 'profile.js']) {
     if (!fs.statSync(path.join(buildDir, file)).isFile()) {
       throw new Error(`Missing release file: ${file}`);
     }

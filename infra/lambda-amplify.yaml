@@ -37,12 +37,17 @@ Parameters:
     MinValue: 0
     MaxValue: 20
     Description: Zero omits reservation and uses account shared concurrency; positive values require available account quota.
+  AssemblySpeechSecretArn:
+    Type: String
+    Default: ''
+    Description: Optional separate JSON secret containing ASSEMBLYAI_API_KEY.
   MemoryMb:
     Type: Number
     Default: 1024
     MinValue: 512
     MaxValue: 3072
 Conditions:
+  AssemblyEnabled: !Not [!Equals [!Ref AssemblySpeechSecretArn, '']]
   ReserveConcurrency: !Not [!Equals [!Ref ReservedConcurrency, 0]]
   VoiceEnabled: !Not [!Equals [!Ref GeminiVoiceSecretArn, '']]
 Resources:
@@ -76,6 +81,7 @@ Resources:
           NEBIUS_API_KEY: !Sub '{{resolve:secretsmanager:${BackendSecretArn}:SecretString:NEBIUS_API_KEY}}'
           NEBIUS_MODEL: nvidia/Nemotron-3_5-Lightning
           ALLOWED_ORIGINS: !Ref FrontendOrigin
+          ASSEMBLYAI_API_KEY: !If [AssemblyEnabled, !Sub '{{resolve:secretsmanager:${AssemblySpeechSecretArn}:SecretString:ASSEMBLYAI_API_KEY}}', '']
           GEMINI_API_KEY: !If [VoiceEnabled, !Sub '{{resolve:secretsmanager:${GeminiVoiceSecretArn}:SecretString:GEMINI_API_KEY}}', '']
   ApiLogs:
     Type: AWS::Logs::LogGroup

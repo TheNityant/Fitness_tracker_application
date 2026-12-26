@@ -147,15 +147,13 @@ COMPANION_API_KEY, COMPANION_MODEL and COMPANION_URL still configure an optional
 
 To use Nebius exclusively after previously setting NVIDIA/OpenRouter variables, remove COMPANION_API_KEY and COMPANION_MODEL from the backend process environment and restart. The companion request budget allows time for the two bounded attempts. Provider labels identify the configured primary/fallback chain, not a claim about which service generated a particular earlier reply.
 
-### Existing live voice transport
+### Live voice conversations
 
-Gemini Live remains a separate optional **voice** integration, enabled by GEMINI_API_KEY and GEMINI_LIVE_MODEL. It is not used as a text fallback. Set the voice key in the same backend environment and restart if you want voice. This change does not route microphone audio through Nebius or implement an AssemblyAI/Nemotron speech pipeline.
+AssemblyAI streaming transcription → saved conversation + Nebius reply → AssemblyAI streamed speech is implemented for the web. Set ASSEMBLYAI_API_KEY on the backend; AWS secret/deployment steps are in [docs/ASSEMBLY_VOICE.md](docs/ASSEMBLY_VOICE.md). No speech API key belongs in Flutter or Amplify frontend variables. AssemblyAI takes priority when configured; optional Gemini Live remains available when AssemblyAI is unset.
 
-Open Milo or Sage, enable that conversation, then choose Start voice conversation. Grant microphone permission. Audio and saved conversation context go to Gemini; voice turns are saved to the selected guest/persona. Read last reply speaks the latest answer without opening the microphone. End voice stops recording, closes the connection and clears queued playback. Voice stops on route disposal or connection errors. Native apps currently get text only.
+Open Milo or Sage, enable the conversation and choose Start voice conversation. Grant microphone permission. Read last reply speaks without recording. End voice releases microphone, sockets and queued audio; route disposal also ends the call. Each persona retains its own saved context. Calls last up to five minutes with a ten-second issuance cooldown. Text/context limits still apply. Interrupted replies may remain saved even if playback was cut short. Native apps currently get text only.
 
-Calls are bounded to five minutes with a ten-second token cooldown. Questions are capped at 2,000 characters, replies/transcripts at 10,000 and restored context at 60,000 characters. The app asks to clear/start fresh rather than silently dropping earlier turns. Failed voice transcript saves are queued locally per guest/persona for retry. Clearing deletes saved/queued turns and disables consent; provider retention follows its own policy.
-
-Microphone capture requires HTTPS or localhost and a supported Web Audio browser. Real provider access, speech quality and device permissions still need testing with credentials; CI uses HTTP fixtures and codecs, not paid live calls.
+Microphone capture requires HTTPS or localhost and a supported Web Audio browser. Automated fixtures cover tokens, audio conversion, duplicate transcript handling and cleanup. Real account access, speech quality, mobile playback and actual interruption must still be tested with credentials; CI does not make paid live calls.
 
 Duration presets are 5/10/20 for convenience. Custom time accepts positive whole minutes within the database integer range (2,147,483,647), with no 60/180-minute product cap. Forward Flyway migrations update existing databases without editing the original migrations.
 
@@ -175,7 +173,7 @@ The crew creator can **Delete crew for everyone**, removing its messages/invites
 
 ## Enable Milo and Sage
 
-Run API mode and configure a backend text provider using the Nebius instructions above. Open **Crew → Milo (AI) → Allow AI conversation**, then return and enable **Sage (AI)** in the same way. Both can stay enabled, with separate histories and consent; enabling one does not silently enable the other. Type into the composer. Voice controls appear only when the backend also has Gemini Live configured. They use Gemini, even if text uses Nemotron. Restart the backend after changing its environment.
+Run API mode and configure a backend text provider using the Nebius instructions above. Open **Crew → Milo (AI) → Allow AI conversation**, then return and enable **Sage (AI)** in the same way. Both can stay enabled, with separate histories and consent; enabling one does not silently enable the other. Type into the composer. Voice controls appear when AssemblyAI and a text provider are configured, or optional Gemini Live is configured. With AssemblyAI, replies use the same saved-context text provider as the composer. Restart the backend after changing its environment.
 
 A root `.env` is read by Docker Compose; `mvnw spring-boot:run` does not automatically load that file. For Maven, set the variables in the same PowerShell terminal used to start the backend, or configure the IDE run environment. Keep keys off Git and out of Flutter.
 
@@ -193,9 +191,9 @@ cd backend
 
 Use a model your account can access; the identifier above is an official NVIDIA example, not a promise of account entitlement. The UI identifies the NVIDIA endpoint correctly. Server fixtures verify bearer authentication and complete stored user/assistant turn forwarding; no real NVIDIA request was made. This optional primary takes precedence over Nebius and uses Nebius as the configured fallback for transient failures. Gemini Live remains a separate optional voice path.
 
-### AssemblyAI and image analysis: architecture, not enabled integrations
+### Speech and deferred image analysis
 
-AssemblyAI currently documents streaming STT and TTS. A Nemotron voice alternative would be microphone → AssemblyAI STT → backend saved conversation + Nemotron → AssemblyAI TTS → speaker, with interruption/cancellation and transcript saving coordinated by the backend. AssemblyAI is not intrinsically the reasoning model. Its LLM Gateway is another option; context still belongs to our application. Do not enter an AssemblyAI key expecting this build's Gemini voice transport to use it: that separate pipeline is not implemented.
+AssemblyAI handles speech only; Nebius Lightning supplies reasoning and the application supplies saved conversation context. See docs/ASSEMBLY_VOICE.md for setup and live acceptance checks.
 
 Some Nemotron **vision-language** variants accept image content; a text-only model does not gain vision because its API is JSON. A later opt-in label-reading feature should use a supported vision model, bounded image uploads, explicit provider sharing and user confirmation of serving sizes/label values. Image-based calorie estimates, food-safety verdicts and exercise-form diagnosis are not implemented. They would broaden this beginner consistency/community submission substantially. Profile-photo upload is separate and never calls a vision model.
 

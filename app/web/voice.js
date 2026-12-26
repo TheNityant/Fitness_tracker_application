@@ -35,6 +35,7 @@
     s.sources.clear(); s.nextTime = s.audio.currentTime;
   }
   function stop() {
+    globalThis.repAssemblyVoice?.stop();
     const old = session; session = null;
     if (old) {
       clearTimeout(old.timeout); clearTimeout(old.setupTimeout); clearPlayback(old);
@@ -77,6 +78,10 @@
   }
   async function start(json, callback) {
     const config=JSON.parse(json);
+    if(config.transport === 'assemblyai') {
+      const prepared=audio; audio=null;
+      return globalThis.repAssemblyVoice.start(config,callback,prepared);
+    }
     if (!audio || audio.state !== 'running') throw new Error('Tap again to enable audio playback.');
     if (session) throw new Error('End the active voice session first.');
     const s={audio,callback,sources:new Set(),nextTime:audio.currentTime,inputText:'',outputText:'',chain:Promise.resolve()};

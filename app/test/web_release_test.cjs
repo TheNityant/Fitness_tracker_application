@@ -23,7 +23,7 @@ test('static folder deploy preserves SPA and cache rules without nested output p
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
   const config = path.join(__dirname, '../vercel.json');
   assert.throws(() => packageWeb(dir, config));
-  for (const file of ['index.html', 'flutter_bootstrap.js', 'main.dart.js', 'voice.js', 'profile.js']) {
+  for (const file of ['index.html', 'flutter_bootstrap.js', 'main.dart.js', 'voice.js', 'assembly-voice.js', 'profile.js']) {
     fs.writeFileSync(path.join(dir, file), 'fixture');
   }
   packageWeb(dir, config);

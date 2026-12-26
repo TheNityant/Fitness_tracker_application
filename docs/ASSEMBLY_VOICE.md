@@ -1,0 +1,17 @@
+# AssemblyAI speech + Nebius companion replies
+
+AssemblyAI handles streaming microphone transcription and streamed speech playback. Authenticated Java companion messages generate replies through the existing configured text provider, using its full saved conversation (60,000-character ceiling, no silent dropping). Leave primary COMPANION_API_KEY/MODEL unset to use Nebius Lightning exclusively. AssemblyAI never supplies the LLM here. Saved reflections, profile photos and crew messages are not automatically sent. Browser requests use short-lived product-specific tokens, not the AssemblyAI API key. Replies are persisted by the existing idempotent text endpoint; interrupted answers may remain in the text history even if not fully played. No image analysis is introduced.
+
+## Configure AWS
+
+In Sydney Secrets Manager create a separate JSON secret, e.g. reptogether/speech, with ASSEMBLYAI_API_KEY. Keep the existing Nebius secret unchanged. Copy the speech secret ARN, not the key. Publish a new backend image through the existing manual GitHub workflow, including migrations. Pull main in CloudShell and export its successful RELEASE_IMAGE. Then export ASSEMBLY_SPEECH_SECRET_ARN to the speech secret ARN and run bash tool/amplify-release.sh. The optional SAM AssemblySpeechSecretArn parameter supplies ASSEMBLYAI_API_KEY to Lambda. Adding a key to a secret alone does not redeploy the function. Rebuild Amplify main as well for the browser transport. Do not put the speech key in Amplify frontend variables or repository source.
+
+Defaults: Milo aai-montgomery, Sage aai-kyla; optional backend ASSEMBLYAI_MOVE_VOICE and ASSEMBLYAI_REST_VOICE override them with catalog IDs. English, STT assemblyai-stt-3-7-realtime-agent; TTS service default model. Calls are limited to five minutes and token redemption to 60 seconds. Temporary tokens may be reused within their short redemption window and do not replace account spending limits. Existing guest authentication, opt-in and 10-second session issuance cooldown apply. Account-wide abuse limits are still needed for a public pilot.
+
+AssemblyAI takes priority when configured; an AssemblyAI runtime failure is shown to the user, not silently rerouted. If its key is absent the existing Gemini transport remains available when separately configured. No new API Gateway or Lambda WebSocket server is necessary: browser audio goes to AssemblyAI, and short authenticated HTTP requests go to our Java API for each reply.
+
+## Verification boundary
+
+Provider fixture tests verify token products and bounded lifetime. PCM/chunk tests verify protocol helpers; a mocked AssemblyAI session verifies saved replies, duplicate final transcripts, cancellation and resource cleanup. Existing lifecycle/widget tests cover the old transport and common UI. Real AssemblyAI account authorization, selected voice access, audio quality, actual interruption behavior, billing and mobile microphone playback require live acceptance. Do not claim this is successful live voice until those checks pass. Test with headphones, both personas, prior text history, interruption while speaking, end during setup, denied microphone, route close and five-minute expiry. A canceled HTTP request can still finish/persist server-side; inspect history before retrying.
+
+Official references: https://www.assemblyai.com/docs/streaming/api-spec/generate-streaming-token.md ; https://www.assemblyai.com/docs/tts/connect-parameters.md ; https://www.assemblyai.com/docs/tts/message-frames.md .

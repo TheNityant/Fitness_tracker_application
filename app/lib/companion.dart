@@ -216,6 +216,9 @@ class _CompanionScreenState extends State<CompanionScreen> {
             );
           }
         }
+      case 'stored':
+        setState(() => data = Map<String, dynamic>.from(event['data'] as Map));
+        follow();
       case 'status':
         setState(() => voiceStatus = event['text'].toString());
       case 'error':
@@ -252,7 +255,7 @@ class _CompanionScreenState extends State<CompanionScreen> {
         builder: (c) => AlertDialog(
           title: const Text('Start a voice conversation?'),
           content: const Text(
-            'Your microphone audio and saved conversation are sent to Gemini. Voice transcripts are saved to this guest space. Reflections and crew messages are excluded. Calls end after five minutes; you can start again with saved context.',
+            'Microphone audio is sent to the configured speech provider. Conversation text is shared with the reply provider and saved to this guest profile. Reflections, photos and crew messages stay excluded. Calls end after five minutes. Interrupted replies may remain in the text history.',
           ),
           actions: [
             TextButton(
@@ -284,6 +287,10 @@ class _CompanionScreenState extends State<CompanionScreen> {
       );
       if (!mounted || attempt != voiceAttempt || !voiceActive) return;
       final config = Map<String, dynamic>.from(result as Map);
+      if (config['transport'] == 'assemblyai') {
+        config['replyUrl'] = '${widget.store.api.base}$path';
+        config['guestToken'] = widget.store.api.token;
+      }
       if (read) {
         final turns = data['turns'] as List? ?? [];
         if (turns.isEmpty) {
@@ -301,7 +308,7 @@ class _CompanionScreenState extends State<CompanionScreen> {
       if (mounted) {
         setState(
           () => error =
-              'Voice could not start. Check microphone permission, connection and Gemini model access.',
+              'Voice could not start. Check microphone permission, connection and configured speech access.',
         );
       }
     }
@@ -403,7 +410,9 @@ class _CompanionScreenState extends State<CompanionScreen> {
                       'Text uses ${data['provider'] ?? 'the configured provider'}.',
                     ),
                   if (widget.store.online && data['voiceAvailable'] == true)
-                    body('Voice uses Gemini Live.'),
+                    body(
+                      'Voice uses ${data['voiceProvider'] ?? 'the configured speech provider'}.',
+                    ),
                   if (data['enabled'] == true &&
                       data['voiceAvailable'] == true &&
                       voice.supported)

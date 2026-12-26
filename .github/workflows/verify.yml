@@ -43,7 +43,7 @@ jobs:
           cd ..
           bash tool/amplify-install.sh
       - run: flutter analyze
-      - run: node --test test/voice_protocol_test.cjs test/web_release_test.cjs
+      - run: node --test test/voice_protocol_test.cjs test/assembly_voice_test.cjs test/web_release_test.cjs
       - run: node --test ../tool/deployment.test.cjs
       - run: bash -n ../tool/amplify-install.sh ../tool/amplify-build.sh ../tool/amplify-release.sh
       - run: node tool/prepare-web-release.cjs validate-api "$API_BASE_URL"

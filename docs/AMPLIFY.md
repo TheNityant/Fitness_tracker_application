@@ -21,7 +21,7 @@ Record BranchArn and the printed PostgreSQL host, port and database. Do not run/
 
 ## 3. Store the AI secret
 
-In Secrets Manager in the same Region, create an Other type of secret. Add key NEBIUS_API_KEY and your Nebius TokenFactory value. Name it reptogether/backend. Copy its ARN. Do not put this key in Amplify or GitHub source. Text uses nvidia/Nemotron-3_5-Lightning. Gemini voice remains optional and is off unless the separate GeminiVoiceSecretArn template parameter is supplied. AssemblyAI speech is not implemented by this deployment.
+In Secrets Manager in the same Region, create an Other type of secret. Add key NEBIUS_API_KEY and your Nebius TokenFactory value. Name it reptogether/backend. Copy its ARN. Do not put this key in Amplify or GitHub source. Text uses nvidia/Nemotron-3_5-Lightning. Gemini voice remains optional and is off unless the separate GeminiVoiceSecretArn template parameter is supplied. For AssemblyAI speech, create the separate speech secret and follow [ASSEMBLY_VOICE.md](ASSEMBLY_VOICE.md); supply ASSEMBLY_SPEECH_SECRET_ARN when releasing the new image.
 
 ## 4. Deploy the API
 

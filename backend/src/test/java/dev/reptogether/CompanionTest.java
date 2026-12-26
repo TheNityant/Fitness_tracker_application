@@ -25,7 +25,7 @@ class CompanionTest {
     server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
     server.createContext("/chat",exchange->{request.set(new String(exchange.getRequestBody().readAllBytes(),StandardCharsets.UTF_8));byte[] data="{\"choices\":[{\"message\":{\"content\":\"Try a gentle routine and take a rest.\"}}]}".getBytes(StandardCharsets.UTF_8);exchange.getResponseHeaders().add("Content-Type","application/json");exchange.sendResponseHeaders(200,data.length);exchange.getResponseBody().write(data);exchange.close();});
     server.createContext("/gemini/auth_tokens",exchange->{request.set(new String(exchange.getRequestBody().readAllBytes(),StandardCharsets.UTF_8));byte[] data="{\"name\":\"auth_tokens/test-only\"}".getBytes(StandardCharsets.UTF_8);exchange.getResponseHeaders().add("Content-Type","application/json");exchange.sendResponseHeaders(200,data.length);exchange.getResponseBody().write(data);exchange.close();});
-    server.start(); registry.add("GEMINI_BASE_URL",()->"http://127.0.0.1:"+server.getAddress().getPort()+"/gemini"); registry.add("COMPANION_URL",()->"http://127.0.0.1:"+server.getAddress().getPort()+"/chat");
+    server.start(); registry.add("GEMINI_BASE_URL",()->"http://127.0.0.1:"+server.getAddress().getPort()+"/gemini"); registry.add("COMPANION_URL",()->"http://127.0.0.1:"+server.getAddress().getPort()+"/chat"); registry.add("NEBIUS_API_KEY",()->"test-nebius"); registry.add("NEBIUS_URL",()->"http://127.0.0.1:"+server.getAddress().getPort()+"/chat");
   }
   @AfterAll static void stop(){if(server!=null)server.stop(0);}
   String guest() throws Exception {var response=mvc.perform(post("/api/guests").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Guest\",\"goal\":1,\"minutes\":240,\"kind\":\"Cycling\",\"zone\":\"UTC\"}")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();return "Bearer "+JsonPath.<String>read(response,"$.token");}
@@ -64,13 +64,13 @@ class CompanionTest {
     assertThat(request.get()).contains("A gentle start?","And tomorrow?","Try a gentle routine");
     mvc.perform(post("/api/crew/messages?circle="+id).header("Authorization",auth).contentType(MediaType.APPLICATION_JSON).content("{\"id\":\"forward-tag\",\"text\":\"@Milo quoted text\",\"forwarded\":true}")).andExpect(status().isOk()).andExpect(jsonPath("$[3].ai_reply").value(""));
   }
-  @Test void photoIsSavedButImageBytesNeverEnterTheTextProvider() throws Exception {
+  @Test void photoIsSentToVisionAndSaved() throws Exception {
     String auth=guest();mvc.perform(put("/api/companion").header("Authorization",auth).contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":true}")).andExpect(status().isOk());
     var image=new java.awt.image.BufferedImage(32,32,java.awt.image.BufferedImage.TYPE_INT_RGB);var output=new java.io.ByteArrayOutputStream();javax.imageio.ImageIO.write(image,"JPEG",output);
     String photo="data:image/jpeg;base64,"+java.util.Base64.getEncoder().encodeToString(output.toByteArray());
     String input="{\"id\":\"photo-chat\",\"text\":\"Explain this meal\",\"image\":\""+photo+"\"}";
     mvc.perform(post("/api/companion").header("Authorization",auth).contentType(MediaType.APPLICATION_JSON).content(input)).andExpect(status().isOk()).andExpect(jsonPath("$.turns[0].image").value(org.hamcrest.Matchers.startsWith("data:image/jpeg;base64,")));
-    assertThat(request.get()).contains("cannot see or interpret").doesNotContain("data:image",photo);
+    assertThat(request.get()).contains("nvidia/Nemotron-3.5-Super-VL","image_url","data:image/jpeg;base64,");
     mvc.perform(post("/api/companion").header("Authorization",auth).contentType(MediaType.APPLICATION_JSON).content(input.replace("photo-chat","invalid-image").replace(photo,"data:image/svg+xml,unsafe"))).andExpect(status().isBadRequest());
   }
 

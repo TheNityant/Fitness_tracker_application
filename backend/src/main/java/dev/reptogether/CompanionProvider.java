@@ -56,6 +56,23 @@ public class CompanionProvider {
     if(!(content instanceof String answer)||answer.isBlank()||answer.length()>10000)throw new IllegalStateException("Unusable companion reply");
     return answer;
   }
+  public String imageReply(String system,List<Map<String,String>> messages,String image) {
+    if(!nebiusReady())throw new ResponseStatusException(SERVICE_UNAVAILABLE,"Image understanding needs the Nebius API key.");
+    String visionModel=System.getenv().getOrDefault("NEBIUS_VISION_MODEL","nvidia/Nemotron-3.5-Super-VL");
+    try {
+      var prompt=new ArrayList<Map<String,Object>>();
+      prompt.add(Map.of("role","system","content",system+" You can inspect the attached image. Only state legible values; do not guess label numbers, serving size or medical safety. Ask for a clearer image when unsure."));
+      for(int i=0;i<messages.size();i++){
+        var m=messages.get(i);
+        if(i==messages.size()-1)prompt.add(Map.of("role","user","content",List.of(Map.of("type","text","text",m.get("content")),Map.of("type","image_url","image_url",Map.of("url",image)))));
+        else prompt.add(Map.of("role",m.get("role"),"content",m.get("content")));
+      }
+      var response=client.post().uri(nebiusUrl).header("Authorization","Bearer "+nebiusKey).body(Map.of("model",visionModel,"messages",prompt,"max_tokens",1200,"stream",false)).retrieve().body(Map.class);
+      var choice=(Map<?,?>)((List<?>)response.get("choices")).getFirst();Object content=((Map<?,?>)choice.get("message")).get("content");
+      if(!(content instanceof String answer)||answer.isBlank()||answer.length()>10000)throw new IllegalStateException();
+      return answer;
+    }catch(Exception e){throw new ResponseStatusException(BAD_GATEWAY,"Image understanding is unavailable. Check vision model access or try again.");}
+  }
   public Map<String,Object> liveToken(String system) {
     if(!voiceAvailable())throw new ResponseStatusException(SERVICE_UNAVAILABLE,"Live voice needs the server's Gemini API configuration.");
     if(!liveModel.matches("[A-Za-z0-9._-]{1,100}"))throw new ResponseStatusException(SERVICE_UNAVAILABLE,"The live model is not configured correctly.");

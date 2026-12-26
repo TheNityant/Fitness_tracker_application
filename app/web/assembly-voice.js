@@ -38,7 +38,12 @@
   });}
   async function start(config,callback,audio){stop();if(!audio||audio.state!=='running')throw Error('Enable audio first');
     const s={config,callback,audio,sockets:[],sources:new Set(),generation:0,next:audio.currentTime,rate:24000,speaking:false,cancelling:false,id:'speech_'+crypto.randomUUID().replaceAll('-',''),lastTurn:null};active=s;
-    try{const ttsParams=new URLSearchParams({token:config.ttsToken,voice_id:config.voiceId,language:'english',sample_rate:'24000',encoding:'pcm_s16le'});
+    try{let stream;
+      if(!config.readText){
+        stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+        if(active!==s){stream.getTracks().forEach(t=>t.stop());return;}s.stream=stream;
+      }
+      const ttsParams=new URLSearchParams({token:config.ttsToken,voice_id:config.voiceId,language:'english',sample_rate:'24000',encoding:'pcm_s16le'});
       const begun=await connect(s,'wss://tts.us.assemblyai.com/v1/ws?'+ttsParams,message=>{
         if(message.type==='Audio')play(s,message.audio);
         if(message.type==='Cancelled'){s.cancelling=false;if(s.waiting){const answer=s.waiting;s.waiting=null;speak(s,answer);}}
@@ -47,8 +52,6 @@
       s.limit=setTimeout(()=>{emit(s,{type:'status',text:'Five-minute call ended. Start again to continue.'});stop();},300000);
       s.alive=setInterval(()=>{if(active===s&&s.tts.readyState===1)s.tts.send(JSON.stringify({type:'KeepAlive'}));},30000);
       if(config.readText){speak(s,config.readText);return;}
-      const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
-      if(active!==s){stream.getTracks().forEach(t=>t.stop());return;}s.stream=stream;
       const params=new URLSearchParams({token:config.sttToken,speech_model:'assemblyai-stt-3-7-realtime-agent',encoding:'pcm_s16le',sample_rate:'16000'});
       await connect(s,'wss://streaming.assemblyai.com/v3/ws?'+params,message=>{
         if(message.type==='Turn'&&message.transcript?.trim()){

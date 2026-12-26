@@ -50,13 +50,13 @@ Future<String?> attachChatPhoto(
   AppStore store, {
   bool ai = false,
 }) async {
-  if (ai && store.prefs.getBool('${store.prefix}photo_notice') != true) {
+  if (ai) {
     final yes = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Attach a photo'),
         content: const Text(
-          'Photos are saved in this private conversation. Lightning cannot see or interpret them. Describe the relevant details in your message for a text reply.',
+          'This photo and conversation text will be sent to Nebius for image analysis. Photos are saved in this conversation. Check label values and serving sizes yourself; unclear text may be inaccurate.',
         ),
         actions: [
           TextButton(
@@ -71,7 +71,6 @@ Future<String?> attachChatPhoto(
       ),
     );
     if (yes != true) return null;
-    await store.prefs.setBool('${store.prefix}photo_notice', true);
   }
   return PhotoPicker().pickChat();
 }

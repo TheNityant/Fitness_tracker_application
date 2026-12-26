@@ -21,6 +21,7 @@ test('speech persists replies, ignores duplicate final turns, and cleans up audi
  const api=context.repAssemblyVoice;
  const starting=api.start({ttsToken:'temporary',sttToken:'temporary',voiceId:'aai-kyla',replyUrl:'/api/companion',guestToken:'guest'},e=>events.push(JSON.parse(e)),audio);
  try{
+  await new Promise(setImmediate);
   sockets[0].message({type:'Begin',configuration:{sample_rate:24000}});await new Promise(setImmediate);
   sockets[1].message({type:'Begin'});await starting;
   sockets[1].message({type:'Turn',transcript:'Help me move',end_of_turn:true,turn_order:0});await new Promise(setImmediate);

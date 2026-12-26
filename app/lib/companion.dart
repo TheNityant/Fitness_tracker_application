@@ -395,7 +395,7 @@ class _CompanionScreenState extends State<CompanionScreen> {
                 builder: (c) => AlertDialog(
                   title: const Text('Privacy & AI limitations'),
                   content: Text(
-                    'Only this private conversation is shared with the configured AI providers. Photos are saved but never sent for image interpretation. Circle messages, reflections and profile photos are excluded. AI can make mistakes and does not provide medical advice.\n\nText: ${data['provider'] ?? 'Not configured'}\nVoice: ${data['voiceProvider'] ?? 'Not configured'}',
+                    'Only this private conversation is shared with the configured AI providers. Photos you choose to send are analyzed by a Nebius vision model and saved to this conversation. Circle messages, reflections and profile photos are excluded. AI can make mistakes and does not provide medical advice.\n\nText: ${data['provider'] ?? 'Not configured'}\nVoice: ${data['voiceProvider'] ?? 'Not configured'}',
                   ),
                   actions: [
                     TextButton(

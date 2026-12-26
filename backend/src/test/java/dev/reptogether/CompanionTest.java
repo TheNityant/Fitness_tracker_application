@@ -51,4 +51,27 @@ class CompanionTest {
     mvc.perform(post("/api/companion/live-session").header("Authorization",auth)).andExpect(status().isTooManyRequests());
     mvc.perform(get("/api/companion?persona=unknown").header("Authorization",auth)).andExpect(status().isBadRequest());
   }
+  @Test void circleMentionsRequireExplicitConsentAndKeepPrivateContextOut() throws Exception {
+    String auth=guest();
+    String circle=mvc.perform(post("/api/crew").header("Authorization",auth).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Tagged AI\"}")).andReturn().getResponse().getContentAsString();
+    String id=JsonPath.read(circle,"$.id");
+    mvc.perform(post("/api/crew/messages?circle="+id).header("Authorization",auth).contentType(MediaType.APPLICATION_JSON).content("{\"id\":\"untagged\",\"text\":\"PRIVATE_GROUP_MESSAGE\"}")).andExpect(status().isOk());
+    String prompt="{\"id\":\"tagged\",\"text\":\"@Milo A gentle start?\",\"aiAllowed\":true}";
+    mvc.perform(post("/api/crew/messages?circle="+id).header("Authorization",auth).contentType(MediaType.APPLICATION_JSON).content(prompt.replace("true","false"))).andExpect(status().isForbidden());
+    for(int i=0;i<2;i++)mvc.perform(post("/api/crew/messages?circle="+id).header("Authorization",auth).contentType(MediaType.APPLICATION_JSON).content(prompt)).andExpect(status().isOk()).andExpect(jsonPath("$[1].ai_persona").value("move"));
+    assertThat(request.get()).contains("A gentle start?").doesNotContain("PRIVATE_GROUP_MESSAGE");
+    mvc.perform(post("/api/crew/messages?circle="+id).header("Authorization",auth).contentType(MediaType.APPLICATION_JSON).content("{\"id\":\"follow-tag\",\"text\":\"@Milo And tomorrow?\",\"aiAllowed\":true}")).andExpect(status().isOk());
+    assertThat(request.get()).contains("A gentle start?","And tomorrow?","Try a gentle routine");
+    mvc.perform(post("/api/crew/messages?circle="+id).header("Authorization",auth).contentType(MediaType.APPLICATION_JSON).content("{\"id\":\"forward-tag\",\"text\":\"@Milo quoted text\",\"forwarded\":true}")).andExpect(status().isOk()).andExpect(jsonPath("$[3].ai_reply").value(""));
+  }
+  @Test void photoIsSavedButImageBytesNeverEnterTheTextProvider() throws Exception {
+    String auth=guest();mvc.perform(put("/api/companion").header("Authorization",auth).contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":true}")).andExpect(status().isOk());
+    var image=new java.awt.image.BufferedImage(32,32,java.awt.image.BufferedImage.TYPE_INT_RGB);var output=new java.io.ByteArrayOutputStream();javax.imageio.ImageIO.write(image,"JPEG",output);
+    String photo="data:image/jpeg;base64,"+java.util.Base64.getEncoder().encodeToString(output.toByteArray());
+    String input="{\"id\":\"photo-chat\",\"text\":\"Explain this meal\",\"image\":\""+photo+"\"}";
+    mvc.perform(post("/api/companion").header("Authorization",auth).contentType(MediaType.APPLICATION_JSON).content(input)).andExpect(status().isOk()).andExpect(jsonPath("$.turns[0].image").value(org.hamcrest.Matchers.startsWith("data:image/jpeg;base64,")));
+    assertThat(request.get()).contains("cannot see or interpret").doesNotContain("data:image",photo);
+    mvc.perform(post("/api/companion").header("Authorization",auth).contentType(MediaType.APPLICATION_JSON).content(input.replace("photo-chat","invalid-image").replace(photo,"data:image/svg+xml,unsafe"))).andExpect(status().isBadRequest());
+  }
+
 }

@@ -425,11 +425,6 @@ class _HomeState extends State<Home> {
                         ),
                       ),
                     ),
-                  if (s.busy)
-                    Padding(
-                      padding: EdgeInsets.only(top: 12),
-                      child: LinearProgressIndicator(minHeight: 2),
-                    ),
                   SizedBox(height: 28),
                   ...switch (tab) {
                     0 => _today(),
@@ -463,7 +458,7 @@ class _HomeState extends State<Home> {
                 child: Semantics(
                   button: true,
                   selected: tab == i,
-                  label: ['Today', 'Crew', 'Progress'][i],
+                  label: ['Today', 'Circles', 'Progress'][i],
                   excludeSemantics: true,
                   child: AnimatedContainer(
                     duration: MediaQuery.disableAnimationsOf(context)
@@ -490,7 +485,7 @@ class _HomeState extends State<Home> {
                         ),
                         SizedBox(height: 4),
                         Text(
-                          ['Today', 'Crew', 'Progress'][i],
+                          ['Today', 'Circles', 'Progress'][i],
                           style: TextStyle(
                             color: tab == i ? accent(context) : muted,
                             fontSize: 10,
@@ -661,7 +656,7 @@ class _HomeState extends State<Home> {
           onPressed: s.busy ? null : _manual,
           child: const Text('Log a separate activity'),
         ),
-      section('Better with your people', 'YOUR CREW'),
+      section('Better with your people', 'YOUR CIRCLES'),
       InkWell(
         onTap: () => setState(() => tab = 1),
         borderRadius: BorderRadius.circular(22),
@@ -684,7 +679,7 @@ class _HomeState extends State<Home> {
                     body(
                       s.online
                           ? 'Bring your friends into the journey.'
-                          : 'A space for your future crew.',
+                          : 'A space for your circle.',
                     ),
                   ],
                 ),
@@ -700,272 +695,118 @@ class _HomeState extends State<Home> {
   }
 
   List<Widget> _crew() {
-    final sample = !s.online;
     final c = s.crew;
-    if (sample) {
-      return [
-        eyebrow('SAME JOURNEY. DIFFERENT PACES.'),
-        SizedBox(height: 12),
-        title('Your crew', size: 28),
-        SizedBox(height: 22),
-        Panel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.people_alt_outlined, color: accent(context), size: 40),
-              SizedBox(height: 16),
-              title('Shared progress starts here', size: 22),
-              SizedBox(height: 12),
-              body(
-                'You can start moving on your own today. Shared crews are available when this app is connected. Your personal progress stays on this device.',
-              ),
-              SizedBox(height: 18),
-              Primary(
-                'Take a little time for me',
-                onTap: () => _session(s.profile!.minutes),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        CompanionEntry(store: s),
-      ];
-    }
-    if (!sample && c.isEmpty) {
-      return [
-        eyebrow('SAME JOURNEY. DIFFERENT PACES.'),
-        SizedBox(height: 10),
-        title('Your people.\nYour little push.', size: 36),
-        SizedBox(height: 20),
-        Panel(
-          glow: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.people_alt_rounded, color: accent(context), size: 46),
-              SizedBox(height: 18),
-              title('Start a crew', size: 26),
-              SizedBox(height: 12),
-              body(
-                'Up to 8 friends, each with their own goal. Every completed movement day brings your crew closer.',
-              ),
-              SizedBox(height: 22),
-              Primary(
-                'Create my crew',
-                onTap: s.busy ? null : () => _crewDialog(),
-              ),
-              SizedBox(height: 8),
-              Center(
-                child: TextButton(
-                  onPressed: s.busy ? null : () => _crewDialog(join: true),
-                  child: Text('I have an invite code'),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        CompanionEntry(store: s),
-      ];
-    }
-    final members = (c['members'] as List)
-        .map((m) => Map<String, dynamic>.from(m as Map))
+    final members = (c['members'] as List? ?? [])
+        .map((x) => Map<String, dynamic>.from(x as Map))
         .toList();
-    final count = (c['credit'] as num).toInt(),
-        target = (c['target'] as num).toInt();
     return [
-      eyebrow('SAME JOURNEY. DIFFERENT PACES.'),
-      SizedBox(height: 10),
-      title(sample ? 'The little\nmove club.' : c['name'].toString(), size: 37),
-      SizedBox(height: 12),
-      body(
-        sample
-            ? 'Sample crew · Ari and Sam are fictional. Their activity is simulated; your own progress is real and local.'
-            : 'Everyone has their own goal. Every movement day helps. Crew week follows ${zoneLabel(c['zone'].toString())}.',
-      ),
-      SizedBox(height: 22),
-      Panel(
-        glow: true,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            pill('THIS WEEK’S SHARED JOURNEY'),
-            SizedBox(height: 18),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  '$count',
-                  style: TextStyle(
-                    fontSize: 55,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -2,
-                  ),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.only(bottom: 12, left: 8),
-                    child: body('/ $target movement days'),
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: LinearProgressIndicator(
-                value: target == 0
-                    ? 0
-                    : (count / target).clamp(0, 1).toDouble(),
-                minHeight: 9,
-                color: accent(context),
-                backgroundColor: Colors.white12,
-              ),
-            ),
-            SizedBox(height: 16),
-            body(
-              'One credit per person, per day. Each contribution is capped at their weekly goal.',
-            ),
-            if (!sample) ...[
-              SizedBox(height: 15),
-              Primary(
-                'Copy crew invite',
-                icon: Icons.link,
-                onTap: () async {
-                  try {
-                    await s.refresh();
-                  } catch (e) {
-                    if (mounted) message(context, e.toString());
-                    return;
-                  }
-                  if (!mounted) return;
-                  if (s.crew['invite_code'] is! String) {
-                    message(context, 'Join a crew before copying an invite.');
-                    return;
-                  }
-                  final uri = Uri.base.replace(
-                    queryParameters: {'crew': s.crew['invite_code'].toString()},
-                  );
-                  try {
-                    await Clipboard.setData(
-                      ClipboardData(text: uri.toString()),
-                    );
-                    if (mounted) {
-                      message(
-                        context,
-                        'Invite copied · code ${s.crew['invite_code']}',
-                      );
-                    }
-                  } catch (_) {
-                    if (mounted) {
-                      message(
-                        context,
-                        'Clipboard unavailable. Use the invite code below.',
-                      );
-                    }
-                  }
-                },
-              ),
-              SizedBox(height: 12),
-              SelectableText(
-                'Single-use invite · ${c['invite_code']}',
-                style: TextStyle(color: muted, fontSize: 12),
-              ),
-            ],
-          ],
-        ),
-      ),
-      const SizedBox(height: 20),
-      CrewMission(members: members),
-      section('Everyone’s showing up', '${members.length} PEOPLE'),
-      ...members.map(
-        (m) => Padding(
-          padding: EdgeInsets.only(bottom: 10),
-          child: Panel(
-            child: Row(
-              children: [
-                ProfileAvatar(
-                  name: m['name'].toString(),
-                  photo: m['photo']?.toString() ?? '',
-                ),
-                SizedBox(width: 13),
-                Expanded(
-                  child: Text(
-                    m['name'].toString(),
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                ),
-                pill('${m['credit']} / ${m['goal']} days'),
-              ],
-            ),
-          ),
-        ),
-      ),
-      if (sample) ...[
-        SizedBox(height: 12),
-        body(
-          'Shared crews are unavailable in this offline preview. Your personal progress stays on this device.',
-        ),
-      ] else ...[
-        section('A little encouragement', 'LATEST MOVES'),
-        if ((c['feed'] as List).isEmpty)
-          body(
-            'Your first shared win is waiting. Complete a session to get things moving.',
-          ),
-        ...(c['feed'] as List).map(
-          (f) => Padding(
-            padding: EdgeInsets.only(bottom: 10),
-            child: Panel(
-              child: Row(
+      CompanionEntry(store: s),
+      if (s.online)
+        Panel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              body('Every completed movement is shared with your friends.'),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  Icon(kindIcon(f['kind'].toString()), color: accent(context)),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${f['name']} · ${f['kind']}',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        body('${f['minutes']} min · ${f['local_date']}'),
-                      ],
+                  FilledButton.icon(
+                    onPressed: s.busy ? null : () => _crewDialog(),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: Text(
+                      s.circles.isEmpty ? 'Create a circle' : 'Create another',
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Cheer this activity',
-                    onPressed: s.busy || f['cheered'] == true
-                        ? null
-                        : () => attempt(
-                            context,
-                            () => s.cheer(f['id'].toString()),
-                          ),
-                    icon: Icon(
-                      f['cheered'] == true
-                          ? Icons.favorite
-                          : Icons.favorite_border,
-                      color: f['cheered'] == true ? accent(context) : muted,
-                    ),
+                  TextButton(
+                    onPressed: s.busy ? null : () => _crewDialog(join: true),
+                    child: const Text('Join with a code'),
                   ),
-                  Text('${f['cheers']}', style: TextStyle(color: muted)),
                 ],
               ),
-            ),
+            ],
           ),
         ),
-        TextButton(
-          onPressed: s.busy ? null : () => _leaveCrew(),
-          child: Text('Leave this crew', style: TextStyle(color: muted)),
-        ),
-        if (c['canDelete'] == true)
-          OutlinedButton.icon(
-            onPressed: s.busy ? null : () => _leaveCrew(delete: true),
-            icon: const Icon(Icons.group_remove_outlined),
-            label: const Text('Delete crew for everyone'),
+      if (!s.online)
+        body('Your conversations will be available when the app is connected.'),
+      if (members.isNotEmpty) ...[
+        const SizedBox(height: 24),
+        section('Everyone’s showing up', '${members.length} PEOPLE'),
+        if (s.circles.length > 1)
+          DropdownButtonFormField<String>(
+            initialValue: c['id']?.toString(),
+            decoration: const InputDecoration(labelText: 'Circle'),
+            items: s.circles
+                .map(
+                  (x) => DropdownMenuItem(
+                    value: x['id'].toString(),
+                    child: Text(
+                      x['name'].toString(),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                )
+                .toList(),
+            onChanged: s.busy
+                ? null
+                : (id) {
+                    if (id != null) attempt(context, () => s.selectCircle(id));
+                  },
           ),
+        const SizedBox(height: 12),
+        Panel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                c['name'].toString(),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              body(
+                '${c['credit']} of ${c['target']} movement days together this week',
+              ),
+              const SizedBox(height: 8),
+              LinearProgressIndicator(
+                value: (c['target'] as num) == 0
+                    ? 0
+                    : ((c['credit'] as num) / (c['target'] as num))
+                          .clamp(0, 1)
+                          .toDouble(),
+                minHeight: 4,
+              ),
+              const SizedBox(height: 12),
+              for (final member in members)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    children: [
+                      ProfileAvatar(
+                        name: member['name'].toString(),
+                        photo: member['photo']?.toString() ?? '',
+                        radius: 16,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          member['name'].toString(),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      Text(
+                        member['share_updates'] == false
+                            ? 'Updates private'
+                            : '${member['credit']} / ${member['goal']} days',
+                        style: const TextStyle(color: muted, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
       ],
-      const SizedBox(height: 20),
-      CompanionEntry(store: s),
     ];
   }
 
@@ -1150,33 +991,6 @@ class _HomeState extends State<Home> {
         children: [MilestoneGrid(stats: stats)],
       ),
     ];
-  }
-
-  Future<void> _leaveCrew({bool delete = false}) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(delete ? 'Delete this crew?' : 'Leave this crew?'),
-        content: Text(
-          delete
-              ? 'This removes the crew, invitations and shared conversation for everyone. Personal workouts and reflections stay saved.'
-              : 'You will lose access to its conversation. Your workouts stay saved. If you are the last member, the empty crew is deleted; otherwise ownership passes to a remaining member.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: const Text('Keep crew'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: Text(delete ? 'Delete crew' : 'Leave crew'),
-          ),
-        ],
-      ),
-    );
-    if (yes == true && mounted) {
-      await attempt(context, delete ? s.deleteCrew : s.leave);
-    }
   }
 
   Future<void> _session(int minutes) async {
@@ -1427,7 +1241,7 @@ class _HomeState extends State<Home> {
       builder: (c) {
         modal = ModalRoute.of(c);
         return AlertDialog(
-          title: Text(join ? 'Join your people' : 'Name your crew'),
+          title: Text(join ? 'Join your people' : 'Name your circle'),
           content: TextField(
             controller: text,
             maxLength: join ? 12 : 40,
@@ -1451,9 +1265,56 @@ class _HomeState extends State<Home> {
                     text.text.trim(),
                   );
                   if (c.mounted) Navigator.pop(c);
+                  if (!join && mounted) {
+                    final circle = Map<String, dynamic>.from(s.crew);
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) {
+                        showDialog<void>(
+                          context: context,
+                          builder: (dialog) => AlertDialog(
+                            title: Text('${circle['name']} is ready'),
+                            content: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Different moves. One shared win. Invite your first friend to get started.',
+                                ),
+                                const SizedBox(height: 16),
+                                SelectableText(
+                                  circle['invite_code'].toString(),
+                                ),
+                                const SizedBox(height: 8),
+                                const Text(
+                                  'Single-use code. Fresh invites stay in the conversation menu.',
+                                ),
+                              ],
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () {
+                                  Clipboard.setData(
+                                    ClipboardData(
+                                      text: circle['invite_code'].toString(),
+                                    ),
+                                  );
+                                  Navigator.pop(dialog);
+                                },
+                                child: const Text('Copy invite'),
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.pop(dialog),
+                                child: const Text('Done'),
+                              ),
+                            ],
+                          ),
+                        );
+                      }
+                    });
+                  }
                 });
               },
-              child: Text(join ? 'Join crew' : 'Create crew'),
+              child: Text(join ? 'Join circle' : 'Create circle'),
             ),
           ],
         );
@@ -1601,7 +1462,7 @@ class _HomeState extends State<Home> {
                       title: Text('Privacy and data'),
                       children: [
                         body(
-                          'Weekly goal: ${profile.goal} movement days\nTime zone: ${zoneLabel(profile.zone)}\nReflections stay private. Crew members see your name, activities and shared progress.',
+                          'Weekly goal: ${profile.goal} movement days\nTime zone: ${zoneLabel(profile.zone)}\nReflections stay private. Circle members see your name and the activity updates you choose to share.',
                         ),
                         SizedBox(height: 14),
                         body(

@@ -78,6 +78,7 @@
   }
   async function start(json, callback) {
     const config=JSON.parse(json);
+    if(config.transport === 'dictation') {const prepared=audio;audio=null;return globalThis.repAssemblyVoice.dictate(config,callback,prepared);}
     if(config.transport === 'assemblyai') {
       const prepared=audio; audio=null;
       return globalThis.repAssemblyVoice.start(config,callback,prepared);

@@ -17,6 +17,7 @@ class LegacyCrewMigrationTest {
     Flyway.configure().dataSource(source).load().migrate();
     assertThat(db.queryForObject("SELECT owner_id FROM crews WHERE id='old-crew'",String.class)).isEqualTo("first");
     assertThat(db.queryForObject("SELECT COUNT(*) FROM memberships WHERE crew_id='old-crew'",Integer.class)).isEqualTo(2);
+    assertThat(db.queryForObject("SELECT COUNT(*) FROM circle_memberships WHERE crew_id='old-crew'",Integer.class)).isEqualTo(2);
     assertThat(db.queryForObject("SELECT photo FROM profiles WHERE id='first'",String.class)).isEmpty();
   }
 }

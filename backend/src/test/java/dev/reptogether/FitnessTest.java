@@ -13,7 +13,7 @@ import com.jayway.jsonpath.JsonPath;
 import java.time.*;
 import java.util.*;
 
-@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:fitness;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1","app.limits.guests-per-hour=100"})
+@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:fitness;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1","app.limits.guests-per-hour=100","app.limits.writes-per-minute=1000"})
 @AutoConfigureMockMvc
 class FitnessTest {
   @Autowired MockMvc mvc;
@@ -176,6 +176,35 @@ class FitnessTest {
     mvc.perform(put("/api/me/photo").header("Authorization",a).contentType(MediaType.APPLICATION_JSON).content("{\"photo\":\"data:image/svg+xml,evil\"}")).andExpect(status().isBadRequest());
     mvc.perform(put("/api/me/photo").header("Authorization",a).contentType(MediaType.APPLICATION_JSON).content("{\"photo\":\"\"}"))
       .andExpect(status().isOk()).andExpect(jsonPath("$.photo").value(""));
+  }
+
+  @Test void multipleCirclesKeepMembershipOwnershipAndChatIsolated() throws Exception {
+    String auth=token("Two circles"),outsider=token("Circle outsider");
+    String one=mvc.perform(post("/api/crew").header("Authorization",auth).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"First circle\"}")).andReturn().getResponse().getContentAsString();
+    String id=JsonPath.read(one,"$.id");
+    mvc.perform(post("/api/crew/messages?circle="+id).header("Authorization",auth).contentType(MediaType.APPLICATION_JSON).content("{\"id\":\"circle-isolation\",\"text\":\"First circle only\"}")).andExpect(status().isOk());
+    mvc.perform(post("/api/crew").header("Authorization",auth).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Second circle\"}")).andExpect(status().isOk());
+    mvc.perform(get("/api/circles").header("Authorization",auth)).andExpect(jsonPath("$.length()").value(2));
+    mvc.perform(get("/api/crew?circle="+id).header("Authorization",auth)).andExpect(jsonPath("$.canDelete").value(true));
+    mvc.perform(get("/api/crew/messages").header("Authorization",auth)).andExpect(content().json("[]"));
+    mvc.perform(get("/api/crew/messages?circle="+id).header("Authorization",auth)).andExpect(jsonPath("$[0].body").value("First circle only"));
+    mvc.perform(get("/api/crew/messages?circle="+id).header("Authorization",outsider)).andExpect(status().isForbidden());
+    mvc.perform(put("/api/crew/active").header("Authorization",outsider).contentType(MediaType.APPLICATION_JSON).content("{\"id\":\""+id+"\"}")).andExpect(status().isForbidden());
+    mvc.perform(delete("/api/crew?circle="+id).header("Authorization",auth)).andExpect(status().isNoContent());
+    mvc.perform(get("/api/circles").header("Authorization",auth)).andExpect(jsonPath("$.length()").value(1));
+  }
+  @Test void activityChatUpdatesRespectSharingAndDeletion() throws Exception {
+    String auth=token("Shared updates");
+    String crew=mvc.perform(post("/api/crew").header("Authorization",auth).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Updates\"}")).andReturn().getResponse().getContentAsString();
+    String id=JsonPath.read(crew,"$.id"),activity=save(auth,"update-chat","SECRET_REFLECTION");
+    String history=mvc.perform(get("/api/crew/messages?circle="+id).header("Authorization",auth)).andExpect(jsonPath("$[0].activity").value(true)).andReturn().getResponse().getContentAsString();
+    assertThat(history).contains("1 of 3 movement days").doesNotContain("SECRET_REFLECTION");
+    mvc.perform(put("/api/crew/messages/sharing?circle="+id).header("Authorization",auth).contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":false}")).andExpect(status().isOk());
+    mvc.perform(get("/api/crew/messages?circle="+id).header("Authorization",auth)).andExpect(content().json("[]"));
+    mvc.perform(get("/api/crew").header("Authorization",auth)).andExpect(jsonPath("$.credit").value(0)).andExpect(jsonPath("$.target").value(0));
+    mvc.perform(put("/api/crew/messages/sharing?circle="+id).header("Authorization",auth).contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":true}")).andExpect(status().isOk());
+    mvc.perform(delete("/api/activities/"+activity).header("Authorization",auth)).andExpect(status().isNoContent());
+    mvc.perform(get("/api/crew/messages?circle="+id).header("Authorization",auth)).andExpect(content().json("[]"));
   }
 
 }

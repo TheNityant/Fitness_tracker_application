@@ -6,6 +6,8 @@ import 'model.dart';
 import 'voice.dart';
 import 'crew_chat.dart';
 import 'conversation_design.dart';
+import 'chat_actions.dart';
+import 'photo_picker.dart';
 
 const companionNames = {'move': 'Milo', 'rest': 'Sage'};
 
@@ -21,18 +23,28 @@ class CompanionEntry extends StatelessWidget {
         children: [
           title('Your conversations', size: 23),
           const SizedBox(height: 8),
-          body('Optional AI companions, in your private space.'),
+          body('Your circles and private AI companions.'),
           const SizedBox(height: 12),
-          if (store.online && store.crew.isNotEmpty)
+          for (final circle in store.circles)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.people_alt_outlined, color: accent(context)),
-              title: Text(store.crew['name'].toString()),
-              subtitle: const Text('Crew conversation'),
+              leading: CircleAvatar(
+                backgroundColor: accent(context).withValues(alpha: .1),
+                child: Icon(Icons.people_alt_outlined, color: accent(context)),
+              ),
+              title: Text(
+                circle['name'].toString(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: const Text('Circle · friends & shared moves'),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => Navigator.push(
                 context,
-                MaterialPageRoute<void>(builder: (_) => CrewChat(store: store)),
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      CrewChat(store: store, circleId: circle['id'].toString()),
+                ),
               ),
             ),
           for (final persona in companionNames.keys)
@@ -90,7 +102,8 @@ class _CompanionScreenState extends State<CompanionScreen> {
   bool disposing = false;
   late final String storageKey;
   String? error;
-  String messageId = newId(), voiceStatus = '';
+  String messageId = newId(), voiceStatus = '', attachment = '';
+  Map<String, dynamic>? outgoing;
   String get path => '/companion?persona=${widget.persona}';
   String get pendingKey => storageKey;
   @override
@@ -139,12 +152,24 @@ class _CompanionScreenState extends State<CompanionScreen> {
       error = null;
     });
     try {
-      final result = await widget.store.api.request(method, path, body);
+      if (method == 'POST') {
+        outgoing ??= {
+          ...?body,
+          if (data['chatImages'] == true) 'image': attachment,
+        };
+      }
+      final result = await widget.store.api.request(
+        method,
+        path,
+        method == 'POST' ? outgoing : body,
+      );
       if (!mounted) return;
       setState(() {
         data = Map<String, dynamic>.from(result as Map);
         if (method == 'POST') {
           text.clear();
+          attachment = '';
+          outgoing = null;
           messageId = newId();
         }
       });
@@ -241,6 +266,7 @@ class _CompanionScreenState extends State<CompanionScreen> {
 
   Future<void> startVoice({bool read = false}) async {
     if (busy || voiceActive || savingVoice) return;
+    FocusManager.instance.primaryFocus?.unfocus();
     final attempt = ++voiceAttempt;
     if (pending.isNotEmpty) {
       setState(
@@ -339,6 +365,10 @@ class _CompanionScreenState extends State<CompanionScreen> {
     await load('DELETE');
     if (error == null) {
       pending.clear();
+      outgoing = null;
+      attachment = '';
+      text.clear();
+      messageId = newId();
       await widget.store.prefs.remove(pendingKey);
       if (mounted) setState(() {});
     }
@@ -351,9 +381,46 @@ class _CompanionScreenState extends State<CompanionScreen> {
       actions: [
         PopupMenuButton<String>(
           tooltip: 'Conversation options',
-          enabled: !busy && !savingVoice,
-          onSelected: (_) => clear(),
+          enabled: !busy && !savingVoice && !voiceActive,
+          onSelected: (value) {
+            if (value == 'clear') clear();
+            if (value == 'off') {
+              stopVoice();
+              load('PUT', {'enabled': false});
+            }
+            if (value == 'read') startVoice(read: true);
+            if (value == 'privacy') {
+              showDialog<void>(
+                context: context,
+                builder: (c) => AlertDialog(
+                  title: const Text('Privacy & AI limitations'),
+                  content: Text(
+                    'Only this private conversation is shared with the configured AI providers. Photos are saved but never sent for image interpretation. Circle messages, reflections and profile photos are excluded. AI can make mistakes and does not provide medical advice.\n\nText: ${data['provider'] ?? 'Not configured'}\nVoice: ${data['voiceProvider'] ?? 'Not configured'}',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(c),
+                      child: const Text('Done'),
+                    ),
+                  ],
+                ),
+              );
+            }
+          },
           itemBuilder: (_) => [
+            const PopupMenuItem(
+              value: 'privacy',
+              child: Text('Privacy & AI limitations'),
+            ),
+            if (data['enabled'] == true)
+              const PopupMenuItem(value: 'off', child: Text('Turn off AI')),
+            if (data['enabled'] == true &&
+                data['voiceAvailable'] == true &&
+                (data['turns'] as List? ?? []).isNotEmpty)
+              const PopupMenuItem(
+                value: 'read',
+                child: Text('Read last reply'),
+              ),
             const PopupMenuItem(
               value: 'clear',
               child: Text('Clear conversation & turn off AI'),
@@ -377,21 +444,11 @@ class _CompanionScreenState extends State<CompanionScreen> {
                     'AI companion · General wellbeing support',
                     style: TextStyle(color: muted, fontSize: 12),
                   ),
-                  ExpansionTile(
-                    key: const PageStorageKey('companion-privacy'),
-                    tilePadding: EdgeInsets.zero,
-                    title: const Text('Privacy and limitations'),
-                    children: [
-                      body(
-                        'AI can make mistakes and does not provide medical advice. Only this conversation is shared with the configured text providers, including fallback. Reflections, profile photos and crew data stay excluded. Images are not sent or interpreted.',
-                      ),
-                    ],
-                  ),
                   if (!widget.store.online)
                     body(
                       'Connect the app to use private saved conversations. No AI replies are simulated.',
                     ),
-                  if (widget.store.online)
+                  if (widget.store.online && data['enabled'] != true)
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Allow AI conversation'),
@@ -405,38 +462,6 @@ class _CompanionScreenState extends State<CompanionScreen> {
                     ),
                   if (widget.store.online && data['available'] == false)
                     body('Text replies are not configured yet.'),
-                  if (widget.store.online && data['available'] == true)
-                    body(
-                      'Text uses ${data['provider'] ?? 'the configured provider'}.',
-                    ),
-                  if (widget.store.online && data['voiceAvailable'] == true)
-                    body(
-                      'Voice uses ${data['voiceProvider'] ?? 'the configured speech provider'}.',
-                    ),
-                  if (data['enabled'] == true &&
-                      data['voiceAvailable'] == true &&
-                      voice.supported)
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed: busy || voiceActive || savingVoice
-                              ? null
-                              : () => startVoice(),
-                          icon: const Icon(Icons.mic_none),
-                          label: const Text('Start voice conversation'),
-                        ),
-                        if ((data['turns'] as List? ?? []).isNotEmpty)
-                          OutlinedButton.icon(
-                            onPressed: busy || voiceActive || savingVoice
-                                ? null
-                                : () => startVoice(read: true),
-                            icon: const Icon(Icons.volume_up_outlined),
-                            label: const Text('Read last reply'),
-                          ),
-                      ],
-                    ),
                   const SizedBox(height: 20),
                   if ((data['turns'] as List? ?? []).isEmpty)
                     body(
@@ -448,13 +473,35 @@ class _CompanionScreenState extends State<CompanionScreen> {
                     MessageBubble(
                       name: 'You',
                       text: turn['question'].toString(),
+                      image: turn['image']?.toString() ?? '',
                       mine: true,
                     ),
                     MessageBubble(
                       name: '${companionNames[widget.persona]} (AI)',
                       text: turn['answer'].toString(),
                       mine: false,
+                      onShare: () => forwardToCircle(
+                        context,
+                        widget.store,
+                        '${companionNames[widget.persona]} (AI)\n${turn['answer']}',
+                      ),
                     ),
+                  ],
+                  if (outgoing != null) ...[
+                    MessageBubble(
+                      name: 'You',
+                      text: outgoing!['text'].toString(),
+                      image: outgoing!['image']?.toString() ?? '',
+                      mine: true,
+                      status: busy ? 'Sending…' : 'Not sent · retry below',
+                    ),
+                    if (busy)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: body(
+                          '${companionNames[widget.persona]} is thinking…',
+                        ),
+                      ),
                   ],
                   for (final turn in pending) ...[
                     MessageBubble(
@@ -488,7 +535,11 @@ class _CompanionScreenState extends State<CompanionScreen> {
                     TextButton(
                       onPressed: busy
                           ? null
-                          : () => pending.isNotEmpty ? drain() : load('GET'),
+                          : () => outgoing != null
+                                ? load('POST', outgoing)
+                                : pending.isNotEmpty
+                                ? drain()
+                                : load('GET'),
                       child: const Text('Retry'),
                     ),
                   ],
@@ -502,7 +553,30 @@ class _CompanionScreenState extends State<CompanionScreen> {
                   style: const TextStyle(color: muted),
                 ),
               ),
-            if (busy || savingVoice) const LinearProgressIndicator(),
+            if (savingVoice)
+              const Padding(
+                padding: EdgeInsets.all(8),
+                child: Text(
+                  'Saving voice conversation…',
+                  style: TextStyle(color: muted, fontSize: 12),
+                ),
+              ),
+            if (attachment.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    chatPhoto(attachment, size: 64),
+                    IconButton(
+                      tooltip: 'Remove attachment',
+                      onPressed: busy
+                          ? null
+                          : () => setState(() => attachment = ''),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+              ),
             if (voiceActive)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -561,22 +635,65 @@ class _CompanionScreenState extends State<CompanionScreen> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
+                        IconButton(
+                          tooltip: 'Attach a photo',
+                          onPressed:
+                              !busy &&
+                                  !voiceActive &&
+                                  outgoing == null &&
+                                  data['enabled'] == true &&
+                                  PhotoPicker().supported &&
+                                  data['chatImages'] == true
+                              ? () => attempt(context, () async {
+                                  final photo = await attachChatPhoto(
+                                    context,
+                                    widget.store,
+                                    ai: true,
+                                  );
+                                  if (photo != null && mounted) {
+                                    setState(() => attachment = photo);
+                                  }
+                                })
+                              : null,
+                          icon: const Icon(Icons.attach_file_rounded),
+                        ),
                         Expanded(
                           child: TextField(
                             controller: text,
                             enabled:
                                 !busy &&
                                 !voiceActive &&
+                                outgoing == null &&
                                 data['enabled'] == true &&
                                 data['available'] == true,
                             maxLength: 2000,
                             minLines: 1,
                             maxLines: 3,
                             decoration: const InputDecoration(
-                              hintText: 'What’s on your mind?',
+                              hintText: 'Message',
+                              counterText: '',
                             ),
                           ),
                         ),
+                        if (data['enabled'] == true &&
+                            data['voiceAvailable'] == true &&
+                            voice.supported)
+                          IconButton(
+                            tooltip: voiceActive
+                                ? 'End voice'
+                                : 'Start voice conversation',
+                            onPressed: busy || savingVoice
+                                ? null
+                                : voiceActive
+                                ? stopVoice
+                                : () => startVoice(),
+                            icon: Icon(
+                              voiceActive
+                                  ? Icons.stop_circle_outlined
+                                  : Icons.mic_none_rounded,
+                              color: voiceActive ? accent(context) : null,
+                            ),
+                          ),
                         IconButton(
                           tooltip: 'Send to AI companion',
                           onPressed:
@@ -587,10 +704,14 @@ class _CompanionScreenState extends State<CompanionScreen> {
                                   data['available'] != true
                               ? null
                               : () {
-                                  if (text.text.trim().isNotEmpty) {
+                                  if (text.text.trim().isNotEmpty ||
+                                      attachment.isNotEmpty ||
+                                      outgoing != null) {
                                     load('POST', {
                                       'id': messageId,
-                                      'text': text.text.trim(),
+                                      'text': text.text.trim().isEmpty
+                                          ? 'Photo attachment'
+                                          : text.text.trim(),
                                     });
                                   }
                                 },

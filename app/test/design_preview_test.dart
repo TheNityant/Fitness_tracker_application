@@ -84,7 +84,7 @@ void main() {
       });
     }
 
-    for (final name in ['Today', 'Progress', 'Crew']) {
+    for (final name in ['Today', 'Progress', 'Circles']) {
       await tester.tap(find.text(name));
       await tester.pumpAndSettle();
       expect(tester.takeException(), null);

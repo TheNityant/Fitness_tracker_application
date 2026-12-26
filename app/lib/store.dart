@@ -12,6 +12,8 @@ class AppStore extends ChangeNotifier {
   Profile? profile;
   List<Activity> activities = [];
   Map<String, dynamic> crew = {};
+  List<Map<String, dynamic>> circles = [];
+  bool circlesAvailable = false;
   bool busy = false;
   bool sessionUnavailable = false;
   String? error;
@@ -28,6 +30,7 @@ class AppStore extends ChangeNotifier {
     profile = null;
     activities = [];
     crew = {};
+    circles = [];
     api.token = null;
     error = null;
     sessionUnavailable = false;
@@ -111,18 +114,17 @@ class AppStore extends ChangeNotifier {
   });
   Future<void> refresh() => guard(() async {
     if (!online || api.token == null) return;
-    final p = Profile.fromJson(
-      Map<String, dynamic>.from(await api.request('GET', '/me') as Map),
-    );
-    final logs = (await api.request('GET', '/activities') as List)
+    final result = await Future.wait([
+      api.request('GET', '/me'),
+      api.request('GET', '/activities'),
+      api.request('GET', '/crew'),
+    ]);
+    profile = Profile.fromJson(Map<String, dynamic>.from(result[0] as Map));
+    activities = (result[1] as List)
         .map((a) => Activity.fromJson(Map<String, dynamic>.from(a as Map)))
         .toList();
-    final c = Map<String, dynamic>.from(
-      await api.request('GET', '/crew') as Map,
-    );
-    profile = p;
-    activities = logs;
-    crew = c;
+    crew = Map<String, dynamic>.from(result[2] as Map);
+    await loadCircles();
     error = null;
     sessionUnavailable = false;
     await _save();
@@ -226,10 +228,38 @@ class AppStore extends ChangeNotifier {
       }
     }
   });
+  Future<void> loadCircles() async {
+    if (!online) return;
+    try {
+      circles = (await api.request('GET', '/circles') as List)
+          .map((x) => Map<String, dynamic>.from(x as Map))
+          .toList();
+      circlesAvailable = true;
+    } on ApiFailure catch (e) {
+      if (e.status != 404) rethrow;
+      circlesAvailable = false;
+      circles = crew.isEmpty
+          ? []
+          : [
+              {'id': crew['id'], 'name': crew['name']},
+            ];
+    }
+  }
+
+  Future<void> selectCircle(String id) => guard(() async {
+    crew = Map<String, dynamic>.from(
+      await api.request('PUT', '/crew/active', {'id': id}) as Map,
+    );
+  });
   Future<void> crewAction(String action, String value) => guard(() async {
     if (!online) {
       throw const ApiFailure(
         'Real crew sharing needs API mode. This is a local demo.',
+      );
+    }
+    if (crew.isNotEmpty && !circlesAvailable) {
+      throw const ApiFailure(
+        'Update the server before adding another circle. Your existing circle is unchanged.',
       );
     }
     crew = Map<String, dynamic>.from(
@@ -238,18 +268,27 @@ class AppStore extends ChangeNotifier {
           })
           as Map,
     );
+    await loadCircles();
   });
   Future<void> cheer(String id) => guard(() async {
     await api.request('POST', '/crew/cheers/$id');
     crew = Map<String, dynamic>.from(await api.request('GET', '/crew') as Map);
   });
-  Future<void> leave() => guard(() async {
-    await api.request('DELETE', '/crew');
-    crew = {};
+  Future<void> leave({String? circle}) => guard(() async {
+    await api.request(
+      'DELETE',
+      '/crew${circle == null ? '' : '?circle=$circle'}',
+    );
+    crew = Map<String, dynamic>.from(await api.request('GET', '/crew') as Map);
+    await loadCircles();
   });
-  Future<void> deleteCrew() => guard(() async {
-    await api.request('DELETE', '/crew/all');
-    crew = {};
+  Future<void> deleteCrew({String? circle}) => guard(() async {
+    await api.request(
+      'DELETE',
+      '/crew/all${circle == null ? '' : '?circle=$circle'}',
+    );
+    crew = Map<String, dynamic>.from(await api.request('GET', '/crew') as Map);
+    await loadCircles();
   });
   Future<void> reset() => guard(() async {
     if (online && api.token != null) await api.request('DELETE', '/me');
@@ -268,6 +307,7 @@ class AppStore extends ChangeNotifier {
     profile = null;
     activities = [];
     crew = {};
+    circles = [];
     api.token = null;
     sessionUnavailable = false;
   }

@@ -88,13 +88,7 @@ void main() {
   }
 
   Future<void> start(WidgetTester tester) async {
-    await tester.scrollUntilVisible(
-      find.text('Start voice conversation'),
-      -200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Start voice conversation'));
+    await tester.tap(find.byTooltip('Start voice conversation'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Allow microphone'));
     await tester.pumpAndSettle();
@@ -141,15 +135,11 @@ void main() {
     final store = await open(tester, api, voice);
     await start(tester);
     expect(voice.started, 1);
-    for (final label in ['Start voice conversation', 'Read last reply']) {
-      final button = find
-          .ancestor(
-            of: find.text(label),
-            matching: find.byWidgetPredicate((w) => w is OutlinedButton),
-          )
-          .first;
-      expect(tester.widget<OutlinedButton>(button).onPressed, isNull);
-    }
+    expect(find.byTooltip('Start voice conversation'), findsNothing);
+    final menu = tester.widget<PopupMenuButton<String>>(
+      find.byType(PopupMenuButton<String>).first,
+    );
+    expect(menu.enabled, isFalse);
     await tester.tap(find.text('End voice'));
     await tester.pumpAndSettle();
     expect(find.text('End voice'), findsNothing);

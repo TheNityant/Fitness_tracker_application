@@ -1,6 +1,6 @@
 'use strict';
 window.repPhoto = {
-  pick: () => new Promise((resolve, reject) => {
+  pick: (chat = false) => new Promise((resolve, reject) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/jpeg,image/png,image/webp';
@@ -23,9 +23,13 @@ window.repPhoto = {
         ctx.fillStyle = '#101811';
         ctx.fillRect(0, 0, 256, 256);
         const side = Math.min(image.naturalWidth, image.naturalHeight);
-        ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, 256, 256);
+        if (chat) {
+          const scale = 256 / Math.max(image.naturalWidth, image.naturalHeight);
+          const width = image.naturalWidth * scale, height = image.naturalHeight * scale;
+          ctx.drawImage(image, (256-width)/2, (256-height)/2, width, height);
+        } else ctx.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, 256, 256);
         const photo = canvas.toDataURL('image/jpeg', .78);
-        if (photo.length > 120000) throw new Error('This photo is too detailed. Choose a smaller image.');
+        if (photo.length > (chat ? 90000 : 120000)) throw new Error('This photo is too detailed. Choose a smaller image.');
         resolve(photo);
       } catch (error) { reject(error); }
       finally { URL.revokeObjectURL(url); }

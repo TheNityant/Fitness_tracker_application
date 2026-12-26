@@ -131,7 +131,7 @@ void main() {
     await s.log(activity);
     await tester.pumpWidget(RepTogetherApp(store: s, useFonts: false));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Crew'));
+    await tester.tap(find.text('Circles'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), null);
     await tester.tap(find.text('Progress'));
@@ -492,7 +492,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Send crew message'));
+      await tester.tap(find.byTooltip('Send message'));
       await tester.pumpAndSettle();
       expect(find.text('Walk at 6?'), findsOneWidget);
       expect(tester.takeException(), null);
@@ -505,7 +505,7 @@ void main() {
     await s.start(const Profile(name: 'Guest'));
     await tester.pumpWidget(RepTogetherApp(store: s, useFonts: false));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Crew'));
+    await tester.tap(find.text('Circles'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Sage (AI)'), 200);
     expect(find.text('Milo (AI)'), findsOneWidget);
@@ -589,6 +589,9 @@ class CrewFakeApi extends FitnessApi {
     String path, [
     Map<String, dynamic>? body,
   ]) async {
+    if (path.startsWith('/crew?')) {
+      return <String, dynamic>{'name': 'Friends', 'id': 'fixture-circle'};
+    }
     if (method == 'GET' && reads++ > 0) {
       await Future<void>.delayed(const Duration(milliseconds: 200));
     }

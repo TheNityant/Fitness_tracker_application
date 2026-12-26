@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'design.dart';
+import 'chat_actions.dart';
 
 /// Quiet, nonmoving wallpapers keep long conversations easy to read.
 class ConversationBackdrop extends StatelessWidget {
@@ -69,12 +70,16 @@ class MessageBubble extends StatelessWidget {
   final String name, text;
   final bool mine;
   final String? timestamp, status;
+  final String image;
+  final VoidCallback? onShare;
   final VoidCallback? onDelete;
   const MessageBubble({
     super.key,
     required this.name,
     required this.text,
     required this.mine,
+    this.image = '',
+    this.onShare,
     this.timestamp,
     this.status,
     this.onDelete,
@@ -124,23 +129,40 @@ class MessageBubble extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (onDelete != null)
+                    if (onDelete != null || onShare != null)
                       PopupMenuButton<String>(
                         tooltip: 'Message options',
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
                         icon: const Icon(Icons.more_horiz, size: 18),
-                        onSelected: (_) => onDelete!(),
+                        onSelected: (value) {
+                          if (value == 'share') {
+                            onShare?.call();
+                          } else {
+                            onDelete?.call();
+                          }
+                        },
                         itemBuilder: (_) => [
-                          const PopupMenuItem(
-                            value: 'delete',
-                            child: Text('Delete message'),
-                          ),
+                          if (onShare != null)
+                            const PopupMenuItem(
+                              value: 'share',
+                              child: Text('Share to a circle'),
+                            ),
+                          if (onDelete != null)
+                            const PopupMenuItem(
+                              value: 'delete',
+                              child: Text('Delete message'),
+                            ),
                         ],
                       ),
                   ],
                 ),
                 const SizedBox(height: 6),
+                if (image.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: chatPhoto(image),
+                  ),
                 SelectableText(text, style: const TextStyle(height: 1.5)),
                 if (time != null || status != null) ...[
                   const SizedBox(height: 8),

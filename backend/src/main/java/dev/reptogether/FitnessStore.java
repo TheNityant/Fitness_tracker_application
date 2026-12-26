@@ -56,6 +56,10 @@ public class FitnessStore {
   }
   public Map<String,Object> photo(String auth,String photo) {
     String id=user(auth).get("id").toString();
+    photo=cleanPhoto(photo);
+    db.update("UPDATE profiles SET photo=? WHERE id=?",photo,id);return user(auth);
+  }
+  public String cleanPhoto(String photo) {
     if(!photo.isEmpty()) {
       if(photo.length()>120000 || !photo.startsWith("data:image/jpeg;base64,")) throw bad("Choose a small JPEG profile photo.");
       try {
@@ -75,7 +79,7 @@ public class FitnessStore {
         }
       }catch(Exception e){throw bad("Choose a JPEG profile photo up to 256 pixels. Try uploading it again.");}
     }
-    db.update("UPDATE profiles SET photo=? WHERE id=?",photo,id);return user(auth);
+    return photo;
   }
   public List<Map<String,Object>> history(String auth) {
     return db.queryForList("SELECT id,client_id,kind,minutes,local_date,reflection,source FROM activities WHERE profile_id=? ORDER BY local_date DESC,created_at DESC",user(auth).get("id"));
@@ -103,13 +107,17 @@ public class FitnessStore {
       throw new ResponseStatusException(NOT_FOUND,"Activity not found.");
   }
   private String membership(String profileId) {
-    return db.queryForObject("SELECT crew_id FROM memberships WHERE profile_id=?",String.class,profileId);
+    String id=db.queryForObject("SELECT crew_id FROM memberships WHERE profile_id=?",String.class,profileId);
+    if(id!=null)return id;
+    var remaining=db.queryForList("SELECT crew_id FROM circle_memberships WHERE profile_id=? ORDER BY crew_id LIMIT 1",String.class,profileId);
+    return remaining.isEmpty()?null:remaining.getFirst();
   }
   @Transactional
   public Map<String,Object> createCrew(String auth,String name) {
     var u=user(auth);String id=uuid(),code=uuid().replace("-", "").substring(0,12).toUpperCase(Locale.ROOT);
     db.update("INSERT INTO crews(id,name,invite_code,zone,owner_id) VALUES(?,?,?,?,?)",id,name.strip(),code,u.get("zone"),u.get("id"));
     db.update("INSERT INTO crew_invites(code,crew_id) VALUES(?,?)",code,id);
+    db.update("INSERT INTO circle_memberships(profile_id,crew_id) VALUES(?,?)",u.get("id"),id);
     db.update("UPDATE memberships SET crew_id=? WHERE profile_id=?",id,u.get("id"));
     cleanupEmptyCrews();
     return crew(auth);
@@ -122,14 +130,15 @@ public class FitnessStore {
     var invite=invites.getFirst(); String target=invite.get("crew_id").toString();
     db.queryForObject("SELECT id FROM crews WHERE id=? FOR UPDATE",String.class,target);
     if(Boolean.TRUE.equals(invite.get("consumed"))) {
-      if(person.equals(invite.get("claimed_by")) && target.equals(membership(person))) return crew(auth);
+      if(person.equals(invite.get("claimed_by")) && isMember(person,target)) return selectCircle(auth,target);
       throw new ResponseStatusException(GONE,"This invite has already been used. Ask a member for a fresh invite.");
     }
-    if(!target.equals(membership(person))) {
-      int count=db.queryForObject("SELECT COUNT(*) FROM memberships WHERE crew_id=?",Integer.class,target);
+    if(!isMember(person,target)) {
+      int count=db.queryForObject("SELECT COUNT(*) FROM circle_memberships WHERE crew_id=?",Integer.class,target);
       if(count>=8) throw new ResponseStatusException(CONFLICT,"This crew is full. Small crews hold up to 8 people.");
-      db.update("UPDATE memberships SET crew_id=? WHERE profile_id=?",target,person);
+      db.update("INSERT INTO circle_memberships(profile_id,crew_id) VALUES(?,?)",person,target);
     }
+    db.update("UPDATE memberships SET crew_id=? WHERE profile_id=?",target,person);
     db.update("UPDATE crew_invites SET consumed=TRUE,claimed_by=? WHERE code=?",person,code.toUpperCase(Locale.ROOT).strip());
     String next=uuid().replace("-", "").substring(0,12).toUpperCase(Locale.ROOT);
     db.update("INSERT INTO crew_invites(code,crew_id) VALUES(?,?)",next,target);
@@ -141,44 +150,58 @@ public class FitnessStore {
     if(id==null) throw new ResponseStatusException(FORBIDDEN,"Join a crew to read or send crew messages.");
     return id;
   }
-  private void cleanupEmptyCrews() {
-    db.update("UPDATE crews SET owner_id=(SELECT p.id FROM profiles p JOIN memberships m ON m.profile_id=p.id WHERE m.crew_id=crews.id ORDER BY p.created_at,p.id LIMIT 1) WHERE owner_id IS NULL OR NOT EXISTS (SELECT 1 FROM memberships m WHERE m.profile_id=crews.owner_id AND m.crew_id=crews.id)");
-    db.update("DELETE FROM crews WHERE NOT EXISTS (SELECT 1 FROM memberships m WHERE m.crew_id=crews.id)");
+  private boolean isMember(String person,String circle) {return db.queryForObject("SELECT COUNT(*) FROM circle_memberships WHERE profile_id=? AND crew_id=?",Integer.class,person,circle)>0;}
+  public String requireCrew(String auth,String circle) {
+    if(circle==null||circle.isBlank())return requireCrew(auth);
+    if(!isMember(user(auth).get("id").toString(),circle))throw new ResponseStatusException(FORBIDDEN,"You are not a member of this circle.");return circle;
   }
-  @Transactional public void leave(String auth) {
-    db.update("UPDATE memberships SET crew_id=NULL WHERE profile_id=?",user(auth).get("id"));
+  public List<Map<String,Object>> circles(String auth) {return db.queryForList("SELECT c.id,c.name FROM crews c JOIN circle_memberships m ON m.crew_id=c.id WHERE m.profile_id=? ORDER BY c.name,c.id",user(auth).get("id"));}
+  public Map<String,Object> selectCircle(String auth,String circle) {requireCrew(auth,circle);db.update("UPDATE memberships SET crew_id=? WHERE profile_id=?",circle,user(auth).get("id"));return crew(auth,circle);}
+  public void shareUpdates(String auth,String circle,boolean enabled) {String id=requireCrew(auth,circle);db.update("UPDATE circle_memberships SET share_updates=? WHERE profile_id=? AND crew_id=?",enabled,user(auth).get("id"),id);}
+  private void cleanupEmptyCrews() {
+    db.update("UPDATE crews SET owner_id=(SELECT p.id FROM profiles p JOIN circle_memberships m ON m.profile_id=p.id WHERE m.crew_id=crews.id ORDER BY p.created_at,p.id LIMIT 1) WHERE owner_id IS NULL OR NOT EXISTS (SELECT 1 FROM circle_memberships m WHERE m.profile_id=crews.owner_id AND m.crew_id=crews.id)");
+    db.update("DELETE FROM crews WHERE NOT EXISTS (SELECT 1 FROM circle_memberships m WHERE m.crew_id=crews.id)");
+  }
+  @Transactional public void leave(String auth) {leave(auth,null);}
+  @Transactional public void leave(String auth,String selected) {
+    String person=user(auth).get("id").toString(),circle=requireCrew(auth,selected);
+    db.queryForObject("SELECT id FROM crews WHERE id=? FOR UPDATE",String.class,circle);
+    db.update("DELETE FROM circle_memberships WHERE profile_id=? AND crew_id=?",person,circle);
+    db.update("UPDATE memberships SET crew_id=NULL WHERE profile_id=?",person);
     cleanupEmptyCrews();
   }
-  @Transactional public void deleteCrew(String auth) {
-    String person=user(auth).get("id").toString(),id=requireCrew(auth);
+  @Transactional public void deleteCrew(String auth) {deleteCrew(auth,null);}
+  @Transactional public void deleteCrew(String auth,String selected) {
+    String person=user(auth).get("id").toString(),id=requireCrew(auth,selected);
     String owner=db.queryForObject("SELECT owner_id FROM crews WHERE id=? FOR UPDATE",String.class,id);
     if(!person.equals(owner)) throw new ResponseStatusException(FORBIDDEN,"Only the crew owner can delete it for everyone.");
     db.update("DELETE FROM crews WHERE id=?",id);
   }
-  public Map<String,Object> crew(String auth) {
-    var u=user(auth);String id=membership(u.get("id").toString());if(id==null)return Map.of();
+  public Map<String,Object> crew(String auth) {return crew(auth,null);}
+  public Map<String,Object> crew(String auth,String selected) {
+    var u=user(auth);String id=selected==null?membership(u.get("id").toString()):requireCrew(auth,selected);if(id==null)return Map.of();
     var c=db.queryForMap("SELECT id,name,invite_code,zone,owner_id FROM crews WHERE id=?",id);
     LocalDate today=LocalDate.now(clock.withZone(zone(c.get("zone").toString())));
-    var members=db.queryForList("SELECT p.id,p.name,p.goal,p.photo FROM profiles p JOIN memberships m ON m.profile_id=p.id WHERE m.crew_id=? ORDER BY p.created_at",id);
+    var members=db.queryForList("SELECT p.id,p.name,p.goal,p.photo,m.share_updates FROM profiles p JOIN circle_memberships m ON m.profile_id=p.id WHERE m.crew_id=? ORDER BY p.created_at",id);
     // One bounded weekly aggregation replaces a full-history query for every member.
-    var weekly=db.queryForList("SELECT a.profile_id,COUNT(DISTINCT a.local_date) AS days FROM activities a JOIN memberships m ON m.profile_id=a.profile_id WHERE m.crew_id=? AND a.local_date>=? AND a.local_date<=? GROUP BY a.profile_id",id,Progress.weekStart(today).toString(),today.toString());
+    var weekly=db.queryForList("SELECT a.profile_id,COUNT(DISTINCT a.local_date) AS days FROM activities a JOIN circle_memberships m ON m.profile_id=a.profile_id WHERE m.crew_id=? AND m.share_updates=TRUE AND a.local_date>=? AND a.local_date<=? GROUP BY a.profile_id",id,Progress.weekStart(today).toString(),today.toString());
     Map<String,Integer> counts=new HashMap<>();
     for(var row:weekly)counts.put(row.get("profile_id").toString(),((Number)row.get("days")).intValue());
     int total=0,target=0;
     for(var m:members){
       int goal=((Number)m.get("goal")).intValue();int credit=Math.min(goal,counts.getOrDefault(m.get("id").toString(),0));
-      m.put("credit",credit);total+=credit;target+=goal;
+      m.put("credit",credit);total+=credit;if(Boolean.TRUE.equals(m.get("share_updates")))target+=goal;
     }
     // Reflections deliberately never appear in the crew feed.
-    var feed=db.queryForList("SELECT a.id,p.name,a.kind,a.minutes,a.local_date,(SELECT COUNT(*) FROM cheers c WHERE c.activity_id=a.id) AS cheers FROM activities a JOIN profiles p ON a.profile_id=p.id JOIN memberships m ON m.profile_id=p.id WHERE m.crew_id=? ORDER BY a.created_at DESC LIMIT 30",id);
-    var cheered=db.queryForList("SELECT c.activity_id FROM cheers c JOIN activities a ON a.id=c.activity_id JOIN memberships m ON m.profile_id=a.profile_id WHERE c.profile_id=? AND m.crew_id=?",String.class,u.get("id"),id);
+    var feed=db.queryForList("SELECT a.id,p.name,a.kind,a.minutes,a.local_date,(SELECT COUNT(*) FROM cheers c WHERE c.activity_id=a.id) AS cheers FROM activities a JOIN profiles p ON a.profile_id=p.id JOIN circle_memberships m ON m.profile_id=p.id WHERE m.crew_id=? AND m.share_updates=TRUE ORDER BY a.created_at DESC LIMIT 30",id);
+    var cheered=db.queryForList("SELECT c.activity_id FROM cheers c JOIN activities a ON a.id=c.activity_id JOIN circle_memberships m ON m.profile_id=a.profile_id WHERE c.profile_id=? AND m.crew_id=?",String.class,u.get("id"),id);
     for(var f:feed)f.put("cheered",cheered.contains(f.get("id").toString()));
-    c.put("canDelete",u.get("id").equals(c.get("owner_id")));c.put("members",members);c.put("feed",feed);c.put("credit",total);c.put("target",target);c.put("week_start",Progress.weekStart(today).toString());return c;
+    c.put("chatFeatures",true);c.put("sharing",db.queryForObject("SELECT share_updates FROM circle_memberships WHERE profile_id=? AND crew_id=?",Boolean.class,u.get("id"),id));c.put("canDelete",u.get("id").equals(c.get("owner_id")));c.put("members",members);c.put("feed",feed);c.put("credit",total);c.put("target",target);c.put("week_start",Progress.weekStart(today).toString());return c;
   }
   public void cheer(String auth,String activityId) {
     var u=user(auth);String crewId=membership(u.get("id").toString());
     if(crewId==null)throw new ResponseStatusException(FORBIDDEN,"Join a crew first.");
-    Integer count=db.queryForObject("SELECT COUNT(*) FROM activities a JOIN memberships m ON m.profile_id=a.profile_id WHERE a.id=? AND m.crew_id=?",Integer.class,activityId,crewId);
+    Integer count=db.queryForObject("SELECT COUNT(*) FROM activities a JOIN circle_memberships m ON m.profile_id=a.profile_id WHERE a.id=? AND m.crew_id=?",Integer.class,activityId,crewId);
     if(count==null||count==0)throw new ResponseStatusException(NOT_FOUND,"Crew activity not found.");
     try{db.update("INSERT INTO cheers(profile_id,activity_id) VALUES(?,?)",u.get("id"),activityId);}catch(DuplicateKeyException ignored){}
   }

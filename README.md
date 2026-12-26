@@ -167,7 +167,7 @@ A second workout on the same day is supported intentionally. It adds minutes and
 
 Crew, Milo and Sage use distinct quiet, nonmoving conversation wallpapers. Your messages align right with an accent tint; replies align left. Your crew messages have **Message options → Delete message**, with confirmation. Deletion removes that message for the crew. These are shared server records, not end-to-end encrypted messages.
 
-The crew creator can **Delete crew for everyone**, removing its messages/invites/memberships while preserving each person's private activities/reflections. Other members can leave. Ownership transfers to the earliest remaining member when an owner leaves, changes crew or deletes their profile. Existing crews without creator records assign ownership to their earliest current member during migration. An empty crew is automatically deleted.
+The crew creator can **Delete crew for everyone**, removing its messages/invites/memberships while preserving each person's private activities/reflections. Other members can leave. Ownership transfers to the earliest remaining member when an owner leaves or deletes their profile. Creating/joining another circle now preserves the existing membership. Existing crews without creator records assign ownership to their earliest current member during migration. An empty crew is automatically deleted.
 
 **Settings → Change profile photo** opens the photo page. On the web, JPEG/PNG/WebP files under 8 MB are square-cropped/re-encoded locally to a 256 px JPEG. The server validates size/type/dimensions and re-encodes it again. Only the thumbnail is persisted; crew members can see it. Remove photo restores initials. Photos are never included in companion prompts. The browser file-selection/cancel flow still needs a device check; CI does not certify an actual file-picker interaction.
 
@@ -218,3 +218,7 @@ Use [LAMBDA.md](docs/LAMBDA.md) for first-time setup. It preserves the Java back
 The new `/api/ready` endpoint checks database/schema access; `/api/health` remains process liveness. Lambda disables per-cold-start migrations. Apply migrations with the verified JAR's `--migrate-only` mode before switching code, then apply `infra/supabase-private.sql`. Do not use the Habit Tracker database. For this bounded preview use Supabase's Session pooler (5432); do not silently substitute transaction pooling.
 
 All-AWS deployment: see [Amplify + Lambda guide](docs/AMPLIFY.md). This supersedes the Supabase/Vercel route when using the Amplify database.
+
+## Circles and chat update
+
+Conversations now lead the Circles tab. Multiple circles are preserved, with invites/sharing/leave/delete in conversation menus; activity updates appear in chat. Explicit @Milo/@Sage mentions, thumbnail attachments, reply forwarding, quiet polling and composer microphones are covered in [docs/CIRCLE_CHAT.md](docs/CIRCLE_CHAT.md). Photos are saved but not interpreted by Lightning. Deploy the fresh backend image and V8 migration before reviewing these features.

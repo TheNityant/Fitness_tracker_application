@@ -65,6 +65,24 @@
       s.input.connect(s.worklet);s.worklet.connect(s.mute);s.mute.connect(audio.destination);emit(s,{type:'status',text:'Listening'});
     }catch(error){if(active===s)stop();throw error;}
   }
-  globalThis.repAssemblyVoice={start,stop};
+  async function dictate(config,callback,audio){
+    stop();if(!audio||audio.state!=='running')throw Error('Enable audio first');
+    const s={config,callback,audio,sockets:[],sources:new Set(),generation:0,next:audio.currentTime};active=s;
+    try{
+      const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false});
+      if(active!==s){stream.getTracks().forEach(t=>t.stop());return;}s.stream=stream;
+      const params=new URLSearchParams({token:config.sttToken,speech_model:'assemblyai-stt-3-7-realtime-agent',encoding:'pcm_s16le',sample_rate:'16000'});
+      await connect(s,'wss://streaming.assemblyai.com/v3/ws?'+params,message=>{
+        if(message.type==='Turn'&&message.transcript?.trim())emit(s,{type:'dictation',order:message.turn_order,text:message.transcript.trim()});
+        if(message.type==='Termination')stop();
+      });if(active!==s)return;
+      const code=`class RepDictate extends AudioWorkletProcessor{constructor(){super();this.values=new Float32Array(8192);this.n=0;}process(inputs){for(const x of inputs[0]?.[0]||[]){this.values[this.n++]=x;if(this.n===8192){this.port.postMessage(this.values);this.values=new Float32Array(8192);this.n=0;}}return true;}}registerProcessor('rep-dictate',RepDictate);`;
+      const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));try{await audio.audioWorklet.addModule(url);}finally{URL.revokeObjectURL(url);}if(active!==s)return;
+      s.input=audio.createMediaStreamSource(stream);s.worklet=new AudioWorkletNode(audio,'rep-dictate');s.mute=audio.createGain();s.mute.gain.value=0;
+      s.worklet.port.onmessage=event=>{if(active===s&&s.stt.readyState===1)s.stt.send(pcm(event.data,audio.sampleRate));};s.input.connect(s.worklet);s.worklet.connect(s.mute);s.mute.connect(audio.destination);
+      s.limit=setTimeout(()=>stop(),60000);emit(s,{type:'status',text:'Listening'});
+    }catch(error){if(active===s)stop();throw error;}
+  }
+  globalThis.repAssemblyVoice={start,stop,dictate};
   if(typeof module!=='undefined')module.exports={pcm,splitText};
 })();

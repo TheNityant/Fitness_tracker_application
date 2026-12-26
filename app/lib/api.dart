@@ -32,7 +32,8 @@ class FitnessApi {
         ..headers.addAll(headers);
       if (body != null) request.body = jsonEncode(body);
       final replyTimeout =
-          method == 'POST' && path.split('?').first == '/companion'
+          method == 'POST' &&
+              ['/companion', '/crew/messages'].contains(path.split('?').first)
           ? const Duration(seconds: 35)
           : const Duration(seconds: 15);
       final response = await http.Response.fromStream(

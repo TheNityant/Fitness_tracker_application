@@ -25,6 +25,11 @@ public class AssemblySpeech {
     if(response==null || !(response.get("token") instanceof String value) || value.isBlank())throw new IllegalStateException();
     return value;
   }
+  public Map<String,Object> dictation(){
+    if(!available())throw new ResponseStatusException(SERVICE_UNAVAILABLE,"Configure AssemblyAI to dictate messages.");
+    try{return Map.of("transport","dictation","sttToken",token("streaming"),"maxSeconds",60);}
+    catch(Exception e){throw new ResponseStatusException(BAD_GATEWAY,"Could not start dictation. Check AssemblyAI account access.");}
+  }
   public Map<String,Object> session(String persona){
     if(!available())throw new ResponseStatusException(SERVICE_UNAVAILABLE,"Speech is not available.");
     String voice=persona.equals("move")?moveVoice:restVoice;

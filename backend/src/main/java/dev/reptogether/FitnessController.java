@@ -31,10 +31,13 @@ public class FitnessController {
   @PostMapping("/activities") Map<String,Object> log(@RequestHeader(value="Authorization",required=false) String a,@Valid @RequestBody Activity x){return store.log(a,x);}
   @PutMapping("/activities/{id}/reflection") ResponseEntity<Void> reflect(@RequestHeader(value="Authorization",required=false) String a,@PathVariable String id,@Valid @RequestBody Note n){store.reflect(a,id,n.reflection());return ResponseEntity.noContent().build();}
   @DeleteMapping("/activities/{id}") ResponseEntity<Void> delete(@RequestHeader(value="Authorization",required=false) String a,@PathVariable String id){store.delete(a,id);return ResponseEntity.noContent().build();}
-  @GetMapping("/crew") Map<String,Object> crew(@RequestHeader(value="Authorization",required=false) String a){return store.crew(a);}
+  public record Circle(@NotBlank String id) {}
+  @GetMapping("/circles") List<Map<String,Object>> circles(@RequestHeader(value="Authorization",required=false) String a){return store.circles(a);}
+  @PutMapping("/crew/active") Map<String,Object> select(@RequestHeader(value="Authorization",required=false) String a,@Valid @RequestBody Circle c){return store.selectCircle(a,c.id());}
+  @GetMapping("/crew") Map<String,Object> crew(@RequestHeader(value="Authorization",required=false) String a,@RequestParam(required=false) String circle){return store.crew(a,circle);}
   @PostMapping("/crew") Map<String,Object> createCrew(@RequestHeader(value="Authorization",required=false) String a,@Valid @RequestBody Name n){return store.createCrew(a,n.name());}
   @PostMapping("/crew/join") Map<String,Object> join(@RequestHeader(value="Authorization",required=false) String a,@Valid @RequestBody Invite i){return store.join(a,i.code());}
-  @DeleteMapping("/crew") ResponseEntity<Void> leave(@RequestHeader(value="Authorization",required=false) String a){store.leave(a);return ResponseEntity.noContent().build();}
-  @DeleteMapping("/crew/all") ResponseEntity<Void> deleteCrew(@RequestHeader(value="Authorization",required=false) String a){store.deleteCrew(a);return ResponseEntity.noContent().build();}
+  @DeleteMapping("/crew") ResponseEntity<Void> leave(@RequestHeader(value="Authorization",required=false) String a,@RequestParam(required=false) String circle){store.leave(a,circle);return ResponseEntity.noContent().build();}
+  @DeleteMapping("/crew/all") ResponseEntity<Void> deleteCrew(@RequestHeader(value="Authorization",required=false) String a,@RequestParam(required=false) String circle){store.deleteCrew(a,circle);return ResponseEntity.noContent().build();}
   @PostMapping("/crew/cheers/{id}") ResponseEntity<Void> cheer(@RequestHeader(value="Authorization",required=false) String a,@PathVariable String id){store.cheer(a,id);return ResponseEntity.noContent().build();}
 }

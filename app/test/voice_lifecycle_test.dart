@@ -137,7 +137,10 @@ void main() {
     expect(voice.started, 1);
     expect(find.byTooltip('Start voice conversation'), findsNothing);
     final menu = tester.widget<PopupMenuButton<String>>(
-      find.byType(PopupMenuButton<String>).first,
+      find.byWidgetPredicate(
+        (w) =>
+            w is PopupMenuButton<String> && w.tooltip == 'Conversation options',
+      ),
     );
     expect(menu.enabled, isFalse);
     await tester.tap(find.text('End voice'));

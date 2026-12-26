@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
 public class CrewChatController {
   private final FitnessStore store; private final JdbcTemplate db;private final CompanionProvider provider;private final AssemblySpeech speech;
   public CrewChatController(FitnessStore store,JdbcTemplate db,CompanionProvider provider,AssemblySpeech speech){this.store=store;this.db=db;this.provider=provider;this.speech=speech;}
-  public record Message(@NotBlank @jakarta.validation.constraints.Pattern(regexp="[A-Za-z0-9_-]{1,80}") String id,@NotBlank @Size(max=12000) String text,@Size(max=90000) String image,boolean aiAllowed,boolean forwarded){}
+  public record Message(@NotBlank @jakarta.validation.constraints.Pattern(regexp="[A-Za-z0-9_-]{1,80}") String id,@NotBlank @Size(max=12000) String text,@Size(max=90000) String image,Boolean aiAllowed,Boolean forwarded){}
   public record Sharing(boolean enabled){}
   @PostMapping("/dictation") @Transactional public Map<String,Object> dictate(@RequestHeader(value="Authorization",required=false)String auth,@RequestParam String circle){
     String crew=store.requireCrew(auth,circle),person=store.user(auth).get("id").toString();
@@ -45,9 +45,9 @@ public class CrewChatController {
       if(!owner.equals(row.get("author_id"))||!crew.equals(row.get("crew_id"))||!message.text().equals(row.get("body"))||!image.equals(row.get("image"))) throw new ResponseStatusException(CONFLICT,"This message ID has already been used.");
     } else {
       String persona="",reply="";var matcher=Pattern.compile("(?i)(?<![\\w])@(Milo|Sage)\\b").matcher(message.text());
-      if(!message.forwarded()&&matcher.find()){
+      if(!Boolean.TRUE.equals(message.forwarded())&&matcher.find()){
         persona=matcher.group(1).equalsIgnoreCase("Milo")?"move":"rest";
-        if(!message.aiAllowed())throw new ResponseStatusException(FORBIDDEN,"Confirm sharing this tagged message with the AI provider first.");
+        if(!Boolean.TRUE.equals(message.aiAllowed()))throw new ResponseStatusException(FORBIDDEN,"Confirm sharing this tagged message with the AI provider first.");
         String question=(image.isEmpty()?"":"A photo is attached but you cannot see or interpret it. Say so clearly. ")+message.text();
         var context=new ArrayList<Map<String,String>>();int size=question.length();
         for(var turn:db.queryForList("SELECT body,ai_reply FROM crew_messages WHERE crew_id=? AND author_id=? AND ai_persona=? ORDER BY created_at,id",crew,owner,persona)){String q=turn.get("body").toString(),a=turn.get("ai_reply").toString();size+=q.length()+a.length();context.add(Map.of("role","user","content",q));context.add(Map.of("role","assistant","content",a));}

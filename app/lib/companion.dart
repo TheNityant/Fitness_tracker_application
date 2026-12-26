@@ -716,11 +716,6 @@ class _CompanionScreenState extends State<CompanionScreen> {
                         ),
                       ],
                     ),
-                    if (MediaQuery.viewInsetsOf(context).bottom == 0)
-                      TextButton(
-                        onPressed: busy || savingVoice ? null : clear,
-                        child: const Text('Clear conversation & turn off AI'),
-                      ),
                   ],
                 ),
               ),

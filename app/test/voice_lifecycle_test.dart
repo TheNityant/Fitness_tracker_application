@@ -128,6 +128,17 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     store.dispose();
   });
+  testWidgets('clear and turn-off action lives only in the conversation menu', (
+    tester,
+  ) async {
+    final store = await open(tester, VoiceApi(), FakeVoice());
+    expect(find.text('Clear conversation & turn off AI'), findsNothing);
+    await tester.tap(find.byTooltip('Conversation options'));
+    await tester.pumpAndSettle();
+    expect(find.text('Clear conversation & turn off AI'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    store.dispose();
+  });
   testWidgets('active voice disables replacement Start and Read actions', (
     tester,
   ) async {

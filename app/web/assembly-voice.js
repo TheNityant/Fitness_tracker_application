@@ -36,11 +36,11 @@
     socket.onerror=()=>{clearTimeout(timer);reject(Error('Speech unavailable'));fail(s);};socket.onclose=()=>{clearTimeout(timer);if(!begun)reject(Error('Speech closed'));if(active===s)fail(s);};
     if(url.startsWith('wss://tts.'))s.tts=socket;else s.stt=socket;
   });}
-  async function start(config,callback,audio){stop();if(!audio||audio.state!=='running')throw Error('Enable audio first');
+  async function start(config,callback,audio,preparedStream){stop();if(!audio||audio.state!=='running')throw Error('Enable audio first');
     const s={config,callback,audio,sockets:[],sources:new Set(),generation:0,next:audio.currentTime,rate:24000,speaking:false,cancelling:false,id:'speech_'+crypto.randomUUID().replaceAll('-',''),lastTurn:null};active=s;
     try{let stream;
       if(!config.readText){
-        stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+        stream=preparedStream || await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
         if(active!==s){stream.getTracks().forEach(t=>t.stop());return;}s.stream=stream;
       }
       const ttsParams=new URLSearchParams({token:config.ttsToken,voice_id:config.voiceId,language:'english',sample_rate:'24000',encoding:'pcm_s16le'});

@@ -17,6 +17,8 @@ class FakeVoice extends VoiceSession {
   @override
   Future<void> prepare() async {}
   @override
+  Future<void> prepareMicrophone() async {}
+  @override
   Future<void> start(
     Map<String, dynamic> config,
     void Function(Map<String, dynamic>) callback,

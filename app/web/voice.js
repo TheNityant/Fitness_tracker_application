@@ -1,7 +1,7 @@
 /* RepTogether: Gemini speech transport. No provider keys are stored here. */
 (() => {
   'use strict';
-  let audio = null, session = null;
+  let audio = null, session = null, preparedStream = null, preparation = 0;
   const endpoint = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained';
   function encodePCM(samples, rate) {
     const count = Math.max(1, Math.floor(samples.length * 16000 / rate));
@@ -35,6 +35,7 @@
     s.sources.clear(); s.nextTime = s.audio.currentTime;
   }
   function stop() {
+    preparation++; preparedStream?.getTracks().forEach(t=>t.stop()); preparedStream=null;
     globalThis.repAssemblyVoice?.stop();
     const old = session; session = null;
     if (old) {
@@ -51,6 +52,13 @@
     if (!audio || audio.state === 'closed') audio = new (globalThis.AudioContext || globalThis.webkitAudioContext)();
     return audio.resume(); // Called directly from the user's button gesture.
   }
+  async function prepareMicrophone() {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('Microphone requires HTTPS and a supported browser.');
+    const attempt=++preparation;
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+    if(attempt!==preparation){stream.getTracks().forEach(t=>t.stop());return;}
+    preparedStream?.getTracks().forEach(t=>t.stop()); preparedStream=stream;
+  }
   function play(s, encoded) {
     const samples = decodePCM(encoded), buffer = s.audio.createBuffer(1, samples.length, 24000);
     buffer.copyToChannel(samples, 0);
@@ -62,7 +70,7 @@
   }
   async function microphone(s) {
     if (!navigator.mediaDevices?.getUserMedia || !s.audio.audioWorklet) throw new Error('Live microphone needs a supported browser on HTTPS or localhost.');
-    const stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+    const stream = preparedStream || await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false}); preparedStream=null;
     if (session !== s) {stream.getTracks().forEach(t=>t.stop()); return;}
     s.stream = stream;
     const workletSource = `class Capture extends AudioWorkletProcessor {constructor(){super();this.frames=new Float32Array(2048);this.used=0;}process(inputs){const input=inputs[0]?.[0];if(input){for(const sample of input){this.frames[this.used++]=sample;if(this.used===this.frames.length){this.port.postMessage(this.frames);this.frames=new Float32Array(2048);this.used=0;}}}return true;}}registerProcessor('rep-capture',Capture);`;
@@ -81,7 +89,8 @@
     if(config.transport === 'dictation') {const prepared=audio;audio=null;return globalThis.repAssemblyVoice.dictate(config,callback,prepared);}
     if(config.transport === 'assemblyai') {
       const prepared=audio; audio=null;
-      return globalThis.repAssemblyVoice.start(config,callback,prepared);
+      const stream=preparedStream; preparedStream=null;
+      return globalThis.repAssemblyVoice.start(config,callback,prepared,stream);
     }
     if (!audio || audio.state !== 'running') throw new Error('Tap again to enable audio playback.');
     if (session) throw new Error('End the active voice session first.');
@@ -121,7 +130,7 @@
     });
     try {await connected;}catch(error){if(session===s)stop();throw error;}
   }
-  const api={prepare,start,stop};
+  const api={prepare,prepareMicrophone,start,stop};
   if(typeof window!=='undefined')window.repVoice=api;
   if(typeof module!=='undefined')module.exports={encodePCM,decodePCM,historyPacket};
 })();

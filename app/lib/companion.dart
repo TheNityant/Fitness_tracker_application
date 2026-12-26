@@ -307,6 +307,12 @@ class _CompanionScreenState extends State<CompanionScreen> {
       // Resume playback from this explicit user action before waiting for network.
       await voice.prepare();
       if (!mounted || attempt != voiceAttempt) return;
+      if (!read) {
+        setState(() => voiceStatus = 'Waiting for microphone permission');
+        await voice.prepareMicrophone();
+        if (!mounted || attempt != voiceAttempt || !voiceActive) return;
+        setState(() => voiceStatus = 'Connecting speech service');
+      }
       final result = await widget.store.api.request(
         'POST',
         '/companion/live-session?persona=${widget.persona}',

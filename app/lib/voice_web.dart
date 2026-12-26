@@ -3,6 +3,8 @@ import 'dart:js_interop';
 
 @JS('repVoice.prepare')
 external JSPromise<JSAny?> _prepare();
+@JS('repVoice.prepareMicrophone')
+external JSPromise<JSAny?> _prepareMicrophone();
 @JS('repVoice.start')
 external JSPromise<JSAny?> _start(JSString config, JSFunction callback);
 @JS('repVoice.stop')
@@ -12,6 +14,10 @@ class VoiceSession {
   bool get supported => true;
   Future<void> prepare() async {
     await _prepare().toDart;
+  }
+
+  Future<void> prepareMicrophone() async {
+    await _prepareMicrophone().toDart;
   }
 
   Future<void> start(

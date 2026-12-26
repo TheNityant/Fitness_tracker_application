@@ -1,0 +1,51 @@
+name: Publish Lambda image and migrate Amplify
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: verify-and-release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ap-southeast-2
+      AWS_DEFAULT_REGION: ap-southeast-2
+      AMPLIFY_BACKEND_BRANCH_ARN: ${{ vars.AMPLIFY_BACKEND_BRANCH_ARN }}
+      DB_URL: ${{ vars.AMPLIFY_DATABASE_JDBC_URL }}
+      AWS_EC2_METADATA_DISABLED: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_IMAGE_PUBLISH_ROLE_ARN }}
+          aws-region: ap-southeast-2
+      - name: Install pinned AWS CLI
+        run: |
+          curl --fail --silent --show-error --location https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.44.4.zip --output /tmp/awscli.zip
+          unzip -q /tmp/awscli.zip -d /tmp/awscli-install
+          sudo /tmp/awscli-install/aws/install --update
+      - uses: aws-actions/amazon-ecr-login@v2
+        id: ecr
+      - name: Build and publish image
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          test -n "$DB_URL" && test -n "$AMPLIFY_BACKEND_BRANCH_ARN"
+          docker build --platform linux/amd64 --file backend/Dockerfile.lambda --tag "$REGISTRY/reptogether-api:$GITHUB_SHA" backend
+          docker push "$REGISTRY/reptogether-api:$GITHUB_SHA"
+          DIGEST=$(aws ecr describe-images --repository-name reptogether-api --image-ids "imageTag=$GITHUB_SHA" --query 'imageDetails[0].imageDigest' --output text)
+          echo "RELEASE_IMAGE=$REGISTRY/reptogether-api@$DIGEST" >> "$GITHUB_ENV"
+      - name: Apply migrations using the published image
+        run: |
+          docker run --rm --entrypoint java -e AWS_REGION -e AWS_DEFAULT_REGION -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN -e DB_URL -e AMPLIFY_BACKEND_BRANCH_ARN -e SPRING_PROFILES_ACTIVE=amplify "$RELEASE_IMAGE" -jar /app/app.jar --migrate-only
+      - name: Record ready image
+        run: |
+          echo 'Image published and migrations successful. Use this in CloudShell:' >> "$GITHUB_STEP_SUMMARY"
+          echo "export RELEASE_IMAGE='$RELEASE_IMAGE'" >> "$GITHUB_STEP_SUMMARY"

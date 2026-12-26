@@ -96,6 +96,7 @@ jobs:
       - run: |
           sam validate --lint --region ap-southeast-2 --template-file infra/lambda.yaml
           sam validate --lint --region ap-southeast-2 --template-file infra/lambda-amplify.yaml
+          sam validate --lint --region ap-southeast-2 --template-file infra/image-publisher.yaml
       - name: Create an isolated database for Lambda-profile acceptance
         env:
           PGPASSWORD: ci_only_password

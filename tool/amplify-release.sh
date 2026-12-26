@@ -7,8 +7,9 @@ set +x
 : "${DB_URL:?Set the PostgreSQL JDBC URL without credentials or query}"
 : "${FRONTEND_ORIGIN:?Set the exact HTTPS Amplify website origin}"
 : "${BACKEND_SECRET_ARN:?Set the JSON secret ARN containing NEBIUS_API_KEY}"
-command -v docker >/dev/null
 command -v sam >/dev/null
+if [[ -z "${RELEASE_IMAGE:-}" ]]; then
+command -v docker >/dev/null
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
 REPOSITORY=reptogether-api
 REGISTRY="$ACCOUNT.dkr.ecr.$AWS_REGION.amazonaws.com"
@@ -32,6 +33,9 @@ for key in ['AWS_REGION','AWS_ACCESS_KEY_ID','AWS_SECRET_ACCESS_KEY','AWS_SESSIO
 args += ['-e','SPRING_PROFILES_ACTIVE=amplify',os.environ['RELEASE_IMAGE'],'-jar','/app/app.jar','--migrate-only']
 subprocess.run(args,env=env,check=True)
 PYTHON
+else
+  echo 'Using the image published and migrated by GitHub Actions; no local Docker build or image pull.'
+fi
 sam deploy --template-file infra/lambda-amplify.yaml --stack-name reptogether-api \
   --capabilities CAPABILITY_IAM --resolve-s3 --no-fail-on-empty-changeset \
   --parameter-overrides "ApiImageUri=$RELEASE_IMAGE" "BackendSecretArn=$BACKEND_SECRET_ARN" \

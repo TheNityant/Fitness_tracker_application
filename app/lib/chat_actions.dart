@@ -17,6 +17,34 @@ Widget chatPhoto(String photo, {double size = 160}) => ClipRRect(
   ),
 );
 
+class ChatAttachment extends StatelessWidget {
+  final String image;
+  final VoidCallback? onRemove;
+  const ChatAttachment({super.key, required this.image, this.onRemove});
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: InputChip(
+      avatar: const Icon(Icons.image_outlined, size: 18),
+      label: const Text('Photo attached'),
+      onDeleted: onRemove,
+      deleteButtonTooltipMessage: 'Remove attachment',
+      onPressed: () => showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          content: chatPhoto(image, size: 256),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c),
+              child: const Text('Done'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 Future<String?> attachChatPhoto(
   BuildContext context,
   AppStore store, {

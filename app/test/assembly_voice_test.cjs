@@ -33,3 +33,19 @@ test('speech persists replies, ignores duplicate final turns, and cleans up audi
  }finally{api.stop();}
  assert.equal(stopped,1);assert.equal(closed,1);assert.ok(sockets.every(s=>s.readyState===3));
 });
+
+test('circle dictation emits draft text without making an AI reply request',async()=>{
+ const vm=require('node:vm'),fs=require('node:fs');const sockets=[],events=[];let stopped=0,closed=0;
+ class Socket{constructor(url){this.url=url;this.readyState=1;sockets.push(this);}send(){}close(){this.readyState=3;this.onclose?.();}message(value){this.onmessage({data:JSON.stringify(value)});}}
+ const node=()=>({connect(){},disconnect(){},gain:{value:1},port:{}});
+ const audio={state:'running',sampleRate:48000,currentTime:0,destination:{},audioWorklet:{addModule:async()=>{}},createMediaStreamSource:node,createGain:node,close:async()=>closed++};
+ const context={WebSocket:Socket,URLSearchParams,Blob,URL,AudioWorkletNode:class{constructor(){return node();}},navigator:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[{stop:()=>stopped++}]})}},setTimeout,clearTimeout,setInterval,clearInterval,fetch:()=>{throw Error('Dictation must not call the LLM');}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../web/assembly-voice.js'),'utf8'),context);
+ const api=context.repAssemblyVoice;const starting=api.dictate({sttToken:'temporary'},e=>events.push(JSON.parse(e)),audio);
+ try{await new Promise(setImmediate);assert.equal(sockets.length,1);assert.ok(sockets[0].url.startsWith('wss://streaming.assemblyai.com/'));
+  sockets[0].message({type:'Begin'});await starting;
+  sockets[0].message({type:'Turn',turn_order:0,transcript:'See you at six',end_of_turn:true});
+  assert.ok(events.some(e=>e.type==='dictation'&&e.text==='See you at six'&&e.order===0));
+ }finally{api.stop();}
+ assert.equal(stopped,1);assert.equal(closed,1);
+});

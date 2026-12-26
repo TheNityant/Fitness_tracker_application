@@ -482,17 +482,11 @@ class _CrewChatState extends State<CrewChat> with WidgetsBindingObserver {
             if (attachment.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    chatPhoto(attachment, size: 64),
-                    IconButton(
-                      tooltip: 'Remove attachment',
-                      onPressed: sending
-                          ? null
-                          : () => setState(() => attachment = ''),
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
+                child: ChatAttachment(
+                  image: attachment,
+                  onRemove: sending || outgoing != null
+                      ? null
+                      : () => setState(() => attachment = ''),
                 ),
               ),
             if (recording)

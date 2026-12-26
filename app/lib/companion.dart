@@ -564,17 +564,11 @@ class _CompanionScreenState extends State<CompanionScreen> {
             if (attachment.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    chatPhoto(attachment, size: 64),
-                    IconButton(
-                      tooltip: 'Remove attachment',
-                      onPressed: busy
-                          ? null
-                          : () => setState(() => attachment = ''),
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
+                child: ChatAttachment(
+                  image: attachment,
+                  onRemove: busy || outgoing != null
+                      ? null
+                      : () => setState(() => attachment = ''),
                 ),
               ),
             if (voiceActive)
@@ -619,7 +613,7 @@ class _CompanionScreenState extends State<CompanionScreen> {
                                       ])
                               ActionChip(
                                 label: Text(suggestion),
-                                onPressed: busy
+                                onPressed: busy || outgoing != null
                                     ? null
                                     : () {
                                         text.text = suggestion;

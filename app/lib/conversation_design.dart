@@ -223,35 +223,72 @@ class FormattedReply extends StatelessWidget {
           rows[1].every((cell) => RegExp(r'^:?-{3,}:?$').hasMatch(cell)) &&
           rows.every((row) => row.length == rows[0].length);
       if (isTable) {
-        widgets.add(
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: DataTable(
-              horizontalMargin: 12,
-              columnSpacing: 20,
-              columns: rows.first
-                  .map(
-                    (cell) => DataColumn(
-                      label: Text(
-                        cell,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  )
-                  .toList(),
-              rows: rows
-                  .skip(2)
-                  .map(
-                    (row) => DataRow(
-                      cells: row
-                          .map((cell) => DataCell(SelectableText(cell)))
-                          .toList(),
-                    ),
-                  )
-                  .toList(),
+        String clean(String value) => value.replaceAll('**', '');
+        Widget cell(String value, {bool heading = false}) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+          child: SelectableText(
+            clean(value),
+            style: TextStyle(
+              height: 1.4,
+              fontWeight: heading ? FontWeight.bold : FontWeight.normal,
             ),
           ),
         );
+        if (rows.first.length <= 3) {
+          widgets.add(
+            Table(
+              defaultColumnWidth: const FlexColumnWidth(),
+              border: const TableBorder(
+                horizontalInside: BorderSide(color: Colors.white24),
+              ),
+              children: [
+                TableRow(
+                  children: rows.first
+                      .map((x) => cell(x, heading: true))
+                      .toList(),
+                ),
+                for (final row in rows.skip(2))
+                  TableRow(children: row.map((x) => cell(x)).toList()),
+              ],
+            ),
+          );
+        } else {
+          for (final row in rows.skip(2)) {
+            widgets.add(
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: const BoxDecoration(
+                  border: Border(bottom: BorderSide(color: Colors.white24)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var i = 0; i < row.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: SelectableText.rich(
+                          TextSpan(
+                            style: DefaultTextStyle.of(
+                              context,
+                            ).style.copyWith(height: 1.4),
+                            children: [
+                              TextSpan(
+                                text: '${clean(rows.first[i])}: ',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              TextSpan(text: clean(row[i])),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          }
+        }
       } else {
         widgets.add(
           SingleChildScrollView(

@@ -38,7 +38,7 @@ export BACKEND_SECRET_ARN='YOUR_SECRET_ARN'
 bash tool/amplify-release.sh
 ```
 
-The script builds/pushes the immutable image, runs Flyway once using temporary CLI credentials in a disposable container, and presents the SAM changeset. Review before execution. This creates a public function URL; Java guest tokens authorize private data. Reserved concurrency is two; accounts with insufficient Lambda quota must resolve the quota before deployment. It does not configure a custom VPC/NAT gateway.
+The script builds/pushes the immutable image, runs Flyway once using temporary CLI credentials in a disposable container, and presents the SAM changeset. Review before execution. This creates a public function URL; Java guest tokens authorize private data. ReservedConcurrency defaults to zero as a template parameter, which omits the reservation and uses shared account concurrency. It does not configure a zero-concurrency function. Set a positive reservation only after checking available quota; the default is not a per-function cost cap. It does not configure a custom VPC/NAT gateway.
 
 Migrations are owned by Flyway in private fitness schema, not copied into Amplify SQL migrations. This avoids running two migration systems against the same tables, and preserves the existing Java V3 migration. The backend bypasses database RLS through amplify_admin, so Java ownership checks remain essential. Do not expose fitness through the generated Data API. A dedicated Amplify database is required, because legacy V3 scans visible schemas for historical tables.
 

@@ -31,12 +31,19 @@ Parameters:
     Type: String
     Default: ''
     Description: Optional separate JSON secret containing GEMINI_API_KEY for the existing voice transport.
+  ReservedConcurrency:
+    Type: Number
+    Default: 0
+    MinValue: 0
+    MaxValue: 20
+    Description: Zero omits reservation and uses account shared concurrency; positive values require available account quota.
   MemoryMb:
     Type: Number
     Default: 1024
     MinValue: 512
     MaxValue: 3072
 Conditions:
+  ReserveConcurrency: !Not [!Equals [!Ref ReservedConcurrency, 0]]
   VoiceEnabled: !Not [!Equals [!Ref GeminiVoiceSecretArn, '']]
 Resources:
   Api:
@@ -47,7 +54,7 @@ Resources:
       Architectures: [x86_64]
       MemorySize: !Ref MemoryMb
       Timeout: 60
-      ReservedConcurrentExecutions: 2
+      ReservedConcurrentExecutions: !If [ReserveConcurrency, !Ref ReservedConcurrency, !Ref AWS::NoValue]
       Policies:
         - AWSLambdaBasicExecutionRole
         - Statement:

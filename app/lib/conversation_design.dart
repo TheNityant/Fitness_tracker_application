@@ -208,10 +208,12 @@ class FormattedReply extends StatelessWidget {
       if (structured.isEmpty) return;
       final rows = structured.map((line) {
         var parts = line.trim().split('|');
-        if (parts.isNotEmpty && parts.first.trim().isEmpty)
+        if (parts.isNotEmpty && parts.first.trim().isEmpty) {
           parts = parts.sublist(1);
-        if (parts.isNotEmpty && parts.last.trim().isEmpty)
+        }
+        if (parts.isNotEmpty && parts.last.trim().isEmpty) {
           parts = parts.sublist(0, parts.length - 1);
+        }
         return parts.map((part) => part.trim()).toList();
       }).toList();
       final isTable =

@@ -16,7 +16,7 @@ REGISTRY="$ACCOUNT.dkr.ecr.$AWS_REGION.amazonaws.com"
 TAG=$(git rev-parse HEAD)
 aws ecr describe-repositories --repository-names "$REPOSITORY" >/dev/null 2>&1 || aws ecr create-repository --repository-name "$REPOSITORY" --image-scanning-configuration scanOnPush=true >/dev/null
 aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
-docker build --platform linux/amd64 -f backend/Dockerfile.lambda -t "$REGISTRY/$REPOSITORY:$TAG" backend
+docker buildx build --platform linux/amd64 --provenance=false --sbom=false --load -f backend/Dockerfile.lambda -t "$REGISTRY/$REPOSITORY:$TAG" backend
 docker push "$REGISTRY/$REPOSITORY:$TAG"
 DIGEST=$(aws ecr describe-images --repository-name "$REPOSITORY" --image-ids "imageTag=$TAG" --query 'imageDetails[0].imageDigest' --output text)
 export RELEASE_IMAGE="$REGISTRY/$REPOSITORY@$DIGEST"

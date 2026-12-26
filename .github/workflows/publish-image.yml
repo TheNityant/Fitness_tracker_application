@@ -38,10 +38,17 @@ jobs:
           REGISTRY: ${{ steps.ecr.outputs.registry }}
         run: |
           test -n "$DB_URL" && test -n "$AMPLIFY_BACKEND_BRANCH_ARN"
-          docker build --platform linux/amd64 --file backend/Dockerfile.lambda --tag "$REGISTRY/reptogether-api:$GITHUB_SHA" backend
+          docker buildx build --platform linux/amd64 --provenance=false --sbom=false --load --file backend/Dockerfile.lambda --tag "$REGISTRY/reptogether-api:$GITHUB_SHA" backend
           docker push "$REGISTRY/reptogether-api:$GITHUB_SHA"
           DIGEST=$(aws ecr describe-images --repository-name reptogether-api --image-ids "imageTag=$GITHUB_SHA" --query 'imageDetails[0].imageDigest' --output text)
           echo "RELEASE_IMAGE=$REGISTRY/reptogether-api@$DIGEST" >> "$GITHUB_ENV"
+      - name: Check Lambda image manifest
+        run: |
+          MEDIA=$(aws ecr describe-images --repository-name reptogether-api --image-ids "imageTag=$GITHUB_SHA" --query 'imageDetails[0].imageManifestMediaType' --output text)
+          case "$MEDIA" in
+            application/vnd.docker.distribution.manifest.v2+json|application/vnd.oci.image.manifest.v1+json) echo "Single-image manifest: $MEDIA" ;;
+            *) echo "Unsupported Lambda image manifest: $MEDIA"; exit 1 ;;
+          esac
       - name: Apply migrations using the published image
         run: |
           docker run --rm --entrypoint java -e AWS_REGION -e AWS_DEFAULT_REGION -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN -e DB_URL -e AMPLIFY_BACKEND_BRANCH_ARN -e SPRING_PROFILES_ACTIVE=amplify "$RELEASE_IMAGE" -jar /app/app.jar --migrate-only

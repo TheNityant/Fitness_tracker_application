@@ -1,4 +1,10 @@
 AWSTemplateFormatVersion: '2010-09-09'
+# cfn-lint's IAM action catalog lacks the documented Amplify Gen3 namespace.
+# Review amplifygen3:Connect/GetBranch against AWS documentation; retain all other checks.
+Metadata:
+  cfn-lint:
+    config:
+      ignore_checks: [W3037]
 Transform: AWS::Serverless-2016-10-31
 Description: RepTogether Java API on Lambda; PostgreSQL connection uses the selected database profile.
 Parameters:

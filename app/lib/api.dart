@@ -35,10 +35,12 @@ class FitnessApi {
           method == 'POST' &&
               ['/companion', '/crew/messages'].contains(path.split('?').first)
           ? const Duration(seconds: 35)
+          : method == 'GET'
+          ? const Duration(seconds: 65)
           : const Duration(seconds: 15);
       final response = await http.Response.fromStream(
         await client.send(request).timeout(replyTimeout),
-      ).timeout(const Duration(seconds: 15));
+      ).timeout(replyTimeout);
       if (response.statusCode < 200 || response.statusCode >= 300) {
         String message =
             'Request failed (${response.statusCode}). Your saved progress is unchanged.';

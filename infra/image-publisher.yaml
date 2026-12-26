@@ -46,6 +46,15 @@ Resources:
             Version: '2012-10-17'
             Statement:
               - Effect: Allow
+                Action: ecr-public:GetAuthorizationToken
+                Resource: '*'
+              - Effect: Allow
+                Action: sts:GetServiceBearerToken
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    sts:AWSServiceName: ecr-public.amazonaws.com
+              - Effect: Allow
                 Action: ecr:GetAuthorizationToken
                 Resource: '*'
               - Effect: Allow

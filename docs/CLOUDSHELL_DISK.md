@@ -31,3 +31,15 @@ bash tool/amplify-release.sh
 ```
 
 With RELEASE_IMAGE set, the release script skips all local Docker work and migrations (already run by the successful publisher). It deploys SAM and prints FunctionName and ApiBaseUrl. Use only the exact digest from the successful run for this same DB/branch and reviewed commit. Never set RELEASE_IMAGE to bypass a failed migration. Then follow AMPLIFY.md to set frontend API_BASE_URL, rebuild and run live acceptance. A public AWS-backed deployment is unverified until those steps succeed.
+
+## Public adapter registry throttling
+
+If publishing fails with public.ecr.aws 429 Too Many Requests, no ready image/migration was produced. The publisher now authenticates public ECR pulls in us-east-1 (AWS's public-registry authentication Region; the app remains in Sydney). Update the existing publisher IAM stack once before starting a fresh run on main:
+
+```bash
+aws cloudformation deploy --region ap-southeast-2 --template-file infra/image-publisher.yaml --stack-name reptogether-image-publisher --capabilities CAPABILITY_NAMED_IAM --parameter-overrides "BranchArn=arn:aws:amplifygen3:ap-southeast-2:565410222401:app/reptogether/environment/production/branch/production"
+```
+
+Omit CreateProvider during this update so CloudFormation preserves its existing value and does not remove a stack-owned OIDC provider. The added permissions only obtain a public-registry token and an STS service bearer token restricted to ecr-public.amazonaws.com. Existing private ECR writes and Amplify branch permissions are unchanged. This does not guarantee exemption from all AWS throttling. Do not deploy a digest from a failed publisher run.
+
+References: https://docs.aws.amazon.com/AmazonECR/latest/public/public-registry-auth.html and https://docs.aws.amazon.com/cli/latest/reference/ecr-public/get-login-password.html .

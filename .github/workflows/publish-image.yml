@@ -33,6 +33,9 @@ jobs:
           sudo /tmp/awscli-install/aws/install --update
       - uses: aws-actions/amazon-ecr-login@v2
         id: ecr
+      - name: Authenticate public Lambda adapter pulls
+        run: |
+          aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws
       - name: Build and publish image
         env:
           REGISTRY: ${{ steps.ecr.outputs.registry }}

@@ -163,7 +163,7 @@ class MessageBubble extends StatelessWidget {
                     padding: const EdgeInsets.only(bottom: 8),
                     child: chatPhoto(image),
                   ),
-                SelectableText(text, style: const TextStyle(height: 1.5)),
+                FormattedReply(text: text),
                 if (time != null || status != null) ...[
                   const SizedBox(height: 8),
                   Text(
@@ -177,6 +177,116 @@ class MessageBubble extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Keeps structured replies readable on narrow screens while preserving selection.
+class FormattedReply extends StatelessWidget {
+  final String text;
+  const FormattedReply({super.key, required this.text});
+  @override
+  Widget build(BuildContext context) {
+    final lines = text.split('\n');
+    final widgets = <Widget>[];
+    final ordinary = <String>[];
+    final structured = <String>[];
+    var fenced = false;
+    void flushOrdinary() {
+      if (ordinary.isNotEmpty) {
+        widgets.add(
+          SelectableText(
+            ordinary.join('\n'),
+            style: const TextStyle(height: 1.5),
+          ),
+        );
+        ordinary.clear();
+      }
+    }
+
+    void flushStructured() {
+      if (structured.isEmpty) return;
+      final rows = structured.map((line) {
+        var parts = line.trim().split('|');
+        if (parts.isNotEmpty && parts.first.trim().isEmpty)
+          parts = parts.sublist(1);
+        if (parts.isNotEmpty && parts.last.trim().isEmpty)
+          parts = parts.sublist(0, parts.length - 1);
+        return parts.map((part) => part.trim()).toList();
+      }).toList();
+      final isTable =
+          rows.length > 1 &&
+          rows[0].length > 1 &&
+          rows[1].length == rows[0].length &&
+          rows[1].every((cell) => RegExp(r'^:?-{3,}:?$').hasMatch(cell)) &&
+          rows.every((row) => row.length == rows[0].length);
+      if (isTable) {
+        widgets.add(
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              horizontalMargin: 12,
+              columnSpacing: 20,
+              columns: rows.first
+                  .map(
+                    (cell) => DataColumn(
+                      label: Text(
+                        cell,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  )
+                  .toList(),
+              rows: rows
+                  .skip(2)
+                  .map(
+                    (row) => DataRow(
+                      cells: row
+                          .map((cell) => DataCell(SelectableText(cell)))
+                          .toList(),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
+        );
+      } else {
+        widgets.add(
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SelectableText(
+              structured.join('\n'),
+              style: const TextStyle(fontFamily: 'monospace', height: 1.5),
+            ),
+          ),
+        );
+      }
+      structured.clear();
+    }
+
+    for (final line in lines) {
+      if (line.trimLeft().startsWith('```')) {
+        if (fenced) {
+          flushStructured();
+          fenced = false;
+        } else {
+          flushOrdinary();
+          flushStructured();
+          fenced = true;
+        }
+      } else if (fenced || line.trimLeft().startsWith('|')) {
+        flushOrdinary();
+        structured.add(line);
+      } else {
+        flushStructured();
+        ordinary.add(line);
+      }
+    }
+    flushStructured();
+    flushOrdinary();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: widgets,
     );
   }
 }

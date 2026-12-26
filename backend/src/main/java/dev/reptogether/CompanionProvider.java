@@ -49,7 +49,7 @@ public class CompanionProvider {
   }
   private String completion(String apiKey,String selectedModel,String endpoint,String system,List<Map<String,String>> messages) {
     var prompt=new ArrayList<Map<String,String>>();prompt.add(Map.of("role","system","content",system));prompt.addAll(messages);
-    var payload=new HashMap<String,Object>();payload.put("model",selectedModel);payload.put("messages",prompt);payload.put("max_tokens",500);payload.put("stream",false);
+    var payload=new HashMap<String,Object>();payload.put("model",selectedModel);payload.put("messages",prompt);payload.put("max_tokens",1200);payload.put("stream",false);
     if(selectedModel.equals("nvidia/Nemotron-3_5-Lightning") || (endpoint.startsWith("https://integrate.api.nvidia.com/") && selectedModel.contains("nemotron-3.5-lightning")))payload.put("chat_template_kwargs",Map.of("enable_thinking",false));
     var response=client.post().uri(endpoint).header("Authorization","Bearer "+apiKey).body(payload).retrieve().body(Map.class);
     var choice=(Map<?,?>)((List<?>)response.get("choices")).getFirst();Object content=((Map<?,?>)choice.get("message")).get("content");
